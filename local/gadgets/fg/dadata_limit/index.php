@@ -25,7 +25,7 @@ echo fgDadataLimitCss();
 
 if ($config['apiKey'] === '')
 {
-	echo '<div class="fgddl"><div class="fgddl-alert">API-ключ Dadata не задан (Настройки модуля fg.mapaddress).</div></div>';
+	echo '<div class="fgddl"><div class="fgddl-alert">API-ключ Dadata не задан. Укажите его в файле <b>local/gadgets/fg/dadata_limit/config.php</b>.</div></div>';
 
 	return;
 }
