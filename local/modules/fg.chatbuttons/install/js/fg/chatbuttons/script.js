@@ -7,7 +7,7 @@
 	const EXTENSION_ID = 'fg.chatbuttons';
 	const NAVIGATION_CONTAINER = '.bx-im-compact-navigation__container';
 	const NAVIGATION_ITEMS = '.bx-im-compact-navigation__items';
-	const NAVIGATION_ICON = '.bx-im-compact-navigation__icon';
+	const NAVIGATION_ITEM = '.bx-im-compact-navigation__item';
 	const NAVIGATION_COUNTER = '.bx-im-compact-navigation__icon-counter';
 	const ICON_NODE = '.ui-icon-set';
 	const BUTTON_CLASS = 'fg-im-chat-buttons__item';
@@ -49,7 +49,8 @@
 
 	const getStore = () => getClass('BX.Messenger.v2.Application.Core')?.getStore();
 
-	const getMessenger = () => getClass('BX.Messenger.v2.Lib.Messenger');
+	const getMessenger = () => getClass('BX.Messenger.v2.Lib.Opener')
+		?? getClass('BX.Messenger.v2.Lib.Messenger');
 
 	const isFeatureAvailable = (feature) => {
 		const FeatureManager = getClass('BX.Messenger.v2.Lib.FeatureManager');
@@ -102,10 +103,28 @@
 		}
 	};
 
-	const createButton = (item) => {
+	const createButton = (item, wrapped) => {
 		const icon = BX.Tag.render`<div class="ui-icon-set ${item.icon}"></div>`;
 		const counter = BX.Tag.render`<div class="bx-im-compact-navigation__icon-counter" hidden></div>`;
 		const type = TYPES[item.id];
+
+		// С версии im 26.1500 иконка навигации обёрнута в .bx-im-compact-navigation__item:
+		// на обёртке висят позиционирование, курсор и hover-состояния ядра.
+		if (wrapped)
+		{
+			return BX.Tag.render`
+				<div
+					class="bx-im-compact-navigation__item ${BUTTON_CLASS} ${BUTTON_CLASS}--${item.id}"
+					title="${BX.Text.encode(item.title)}"
+					onclick="${() => openItem(type.nav)}"
+				>
+					<div class="bx-im-compact-navigation__icon --ui-hoverable">
+						${icon}
+						${counter}
+					</div>
+				</div>
+			`;
+		}
 
 		return BX.Tag.render`
 			<div
@@ -168,14 +187,23 @@
 	 * Вставляет кнопки в начало компактной навигации.
 	 */
 	const mount = () => {
-		const anchor = document.querySelector(`${NAVIGATION_CONTAINER} ${NAVIGATION_ITEMS} > ${NAVIGATION_ICON}`);
+		const container = document.querySelector(`${NAVIGATION_CONTAINER} ${NAVIGATION_ITEMS}`);
 
 		// Мессенджер ещё не инициализирован либо его нет на этой странице.
-		if (!anchor || !getMessenger())
+		if (!container || !getMessenger())
 		{
 			return;
 		}
 
+		const anchor = container.firstElementChild;
+
+		if (!anchor)
+		{
+			return;
+		}
+
+		// В актуальной разметке ядро оборачивает иконку в __item, раньше она была прямым потомком.
+		const wrapped = anchor.classList.contains(NAVIGATION_ITEM.slice(1));
 		let previous = anchor;
 
 		for (const item of getItems())
@@ -187,7 +215,7 @@
 
 			if (!buttons.has(item.id))
 			{
-				buttons.set(item.id, createButton(item));
+				buttons.set(item.id, createButton(item, wrapped));
 			}
 
 			const node = buttons.get(item.id);
