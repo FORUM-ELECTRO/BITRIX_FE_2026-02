@@ -10,7 +10,6 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true)
 	die();
 }
 
-use Bitrix\Main\Config\Option;
 use Bitrix\Main\Web\HttpClient;
 use Bitrix\Main\Web\Json;
 
@@ -23,21 +22,27 @@ if (!defined('FG_DADATA_LIMIT_TTL'))
 }
 
 /**
- * @return array{moduleId:string,apiKey:string,secretKey:string,cacheTtl:int,minRequestInterval:int}
+ * Настройки гаджета. Ключи берутся из config.php рядом с гаджетом,
+ * чтобы не зависеть от внешних настроек.
+ *
+ * @return array{apiKey:string,secretKey:string,cacheTtl:int,minRequestInterval:int}
  */
 function fgDadataLimitConfig(): array
 {
-	$moduleId = 'fg.mapaddress';
-	$apiKey = (string)Option::get($moduleId, 'api_key', '');
-	if ($apiKey === '')
+	$config = [];
+	$configFile = __DIR__ . '/config.php';
+	if (is_file($configFile))
 	{
-		$apiKey = (string)Option::get('forumgroup.dadata', 'api_key', '');
+		$loaded = include $configFile;
+		if (is_array($loaded))
+		{
+			$config = $loaded;
+		}
 	}
 
 	return [
-		'moduleId' => $moduleId,
-		'apiKey' => $apiKey,
-		'secretKey' => (string)Option::get($moduleId, 'secret_key', ''),
+		'apiKey' => trim((string)($config['api_key'] ?? '')),
+		'secretKey' => trim((string)($config['secret_key'] ?? '')),
 		'cacheTtl' => FG_DADATA_LIMIT_TTL,
 		'minRequestInterval' => FG_DADATA_LIMIT_MIN_INTERVAL,
 	];
@@ -102,26 +107,111 @@ function fgDadataLimitDecodeStat(string $raw): array
 }
 
 /**
+ * Файл состояния гаджета. Живёт внутри его папки.
+ */
+function fgDadataLimitStateFile(): string
+{
+	return __DIR__ . '/data/state.php';
+}
+
+/**
+ * @return array{stat:array{raw:string,updatedAt:int},balance:array{raw:string,updatedAt:int},lastRequestAt:int,lastError:string,history:array,days:array}
+ */
+function fgDadataLimitStateLoad(): array
+{
+	$default = [
+		'stat' => ['raw' => '', 'updatedAt' => 0],
+		'balance' => ['raw' => '', 'updatedAt' => 0],
+		'lastRequestAt' => 0,
+		'lastError' => '',
+		'history' => [],
+		'days' => [],
+	];
+
+	$file = fgDadataLimitStateFile();
+	if (!is_file($file))
+	{
+		return $default;
+	}
+
+	try
+	{
+		$data = include $file;
+	}
+	catch (\Throwable $e)
+	{
+		return $default;
+	}
+
+	if (!is_array($data))
+	{
+		return $default;
+	}
+
+	return [
+		'stat' => [
+			'raw' => (string)($data['stat']['raw'] ?? ''),
+			'updatedAt' => (int)($data['stat']['updatedAt'] ?? 0),
+		],
+		'balance' => [
+			'raw' => (string)($data['balance']['raw'] ?? ''),
+			'updatedAt' => (int)($data['balance']['updatedAt'] ?? 0),
+		],
+		'lastRequestAt' => (int)($data['lastRequestAt'] ?? 0),
+		'lastError' => (string)($data['lastError'] ?? ''),
+		'history' => is_array($data['history'] ?? null) ? $data['history'] : [],
+		'days' => is_array($data['days'] ?? null) ? $data['days'] : [],
+	];
+}
+
+function fgDadataLimitStateSave(array $state): void
+{
+	$file = fgDadataLimitStateFile();
+	$dir = dirname($file);
+	if (!is_dir($dir))
+	{
+		@mkdir($dir, 0775, true);
+	}
+
+	$content = "<?php\n\nif (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true)\n{\n\tdie();\n}\n\nreturn "
+		. var_export($state, true) . ";\n";
+
+	$tmp = $file . '.tmp';
+	if (@file_put_contents($tmp, $content, LOCK_EX) === false)
+	{
+		return;
+	}
+
+	@chmod($tmp, 0664);
+	if (!@rename($tmp, $file))
+	{
+		@unlink($tmp);
+	}
+}
+
+/**
  * @return array{stat:array,statRaw:string,statUpdatedAt:int,error:string,apiKey:string,balance:float|null,balanceUpdatedAt:int,balanceError:string,history:array,days:array,now:int}
  */
 function fgDadataLimitFetch(bool $force = false): array
 {
 	$config = fgDadataLimitConfig();
-	$moduleId = $config['moduleId'];
 	$apiKey = $config['apiKey'];
 
 	$now = time();
-	$statRaw = (string)Option::get($moduleId, 'stat_data', '');
-	$statUpdatedAt = (int)Option::get($moduleId, 'stat_updated_at', 0);
-	$lastRequestAt = (int)Option::get($moduleId, 'limit_last_request_at', 0);
-	$balanceRaw = (string)Option::get($moduleId, 'balance_data', '');
-	$balanceUpdatedAt = (int)Option::get($moduleId, 'balance_updated_at', 0);
-	$lastError = (string)Option::get($moduleId, 'stat_last_error', '');
+	$state = fgDadataLimitStateLoad();
+
+	$statRaw = (string)($state['stat']['raw'] ?? '');
+	$statUpdatedAt = (int)($state['stat']['updatedAt'] ?? 0);
+	$lastRequestAt = (int)($state['lastRequestAt'] ?? 0);
+	$balanceRaw = (string)($state['balance']['raw'] ?? '');
+	$balanceUpdatedAt = (int)($state['balance']['updatedAt'] ?? 0);
+	$lastError = (string)($state['lastError'] ?? '');
 
 	$error = '';
 	$balanceError = '';
 	$balance = null;
 	$fresh = false;
+	$stateDirty = false;
 
 	if ($balanceRaw !== '')
 	{
@@ -148,7 +238,8 @@ function fgDadataLimitFetch(bool $force = false): array
 
 	if ($needRefresh)
 	{
-		Option::set($moduleId, 'limit_last_request_at', (string)$now);
+		$state['lastRequestAt'] = $now;
+		$stateDirty = true;
 
 		$response = ['status' => 0, 'body' => ''];
 		try
@@ -169,14 +260,14 @@ function fgDadataLimitFetch(bool $force = false): array
 			$statUpdatedAt = $now;
 			$fresh = true;
 
-			Option::set($moduleId, 'stat_data', $statRaw);
-			Option::set($moduleId, 'stat_updated_at', (string)$statUpdatedAt);
+			$state['stat'] = ['raw' => $statRaw, 'updatedAt' => $statUpdatedAt];
+			$state['lastError'] = '';
 		}
 		else
 		{
 			if ($error !== '')
 			{
-				// Ошибка уже записана в catch
+				// Ошибка уже записана в catch.
 			}
 			elseif ($response['status'] === 200)
 			{
@@ -190,9 +281,9 @@ function fgDadataLimitFetch(bool $force = false): array
 						? 'Dadata не ответила (HTTP ' . $response['status'] . ')'
 						: 'Нет соединения с Dadata');
 			}
-		}
 
-		Option::set($moduleId, 'stat_last_error', $error);
+			$state['lastError'] = $error;
+		}
 
 		$balanceResponse = ['status' => 0, 'body' => ''];
 		try
@@ -214,8 +305,7 @@ function fgDadataLimitFetch(bool $force = false): array
 					$balance = (float)$decodedBalance['balance'];
 					$balanceUpdatedAt = $now;
 
-					Option::set($moduleId, 'balance_data', $balanceResponse['body']);
-					Option::set($moduleId, 'balance_updated_at', (string)$balanceUpdatedAt);
+					$state['balance'] = ['raw' => $balanceResponse['body'], 'updatedAt' => $balanceUpdatedAt];
 				}
 			}
 			catch (\Throwable $e)
@@ -232,15 +322,16 @@ function fgDadataLimitFetch(bool $force = false): array
 	}
 
 	$stat = fgDadataLimitDecodeStat($statRaw);
-	$history = fgDadataLimitHistoryLoad();
-	$days = fgDadataLimitDaysLoad();
+	$history = is_array($state['history'] ?? null) ? $state['history'] : [];
+	$days = is_array($state['days'] ?? null) ? $state['days'] : [];
 
 	if ($days === [] && $history !== [])
 	{
 		$days = fgDadataLimitDaysFromHistory($history);
 		if ($days !== [])
 		{
-			fgDadataLimitDaysSave($days);
+			$state['days'] = $days;
+			$stateDirty = true;
 		}
 	}
 
@@ -250,7 +341,7 @@ function fgDadataLimitFetch(bool $force = false): array
 
 		if ($fresh || $history === [])
 		{
-			$history = fgDadataLimitHistoryAdd($history, [
+			$newHistory = fgDadataLimitHistoryAdd($history, [
 				't' => $statUpdatedAt > 0 ? $statUpdatedAt : $now,
 				'd' => $statDate,
 				'u' => (int)($stat['services']['suggestions'] ?? 0),
@@ -258,18 +349,36 @@ function fgDadataLimitFetch(bool $force = false): array
 				's' => (array)($stat['services'] ?? []),
 				'b' => $balance,
 			]);
+
+			if ($newHistory !== $history)
+			{
+				$history = $newHistory;
+				$state['history'] = $history;
+				$stateDirty = true;
+			}
 		}
 
 		$storedUpdated = isset($days[$statDate]['_updated']) ? (int)$days[$statDate]['_updated'] : 0;
 		if ($fresh || !isset($days[$statDate]) || $storedUpdated < $statUpdatedAt)
 		{
-			$days = fgDadataLimitDaysAdd($days, $stat, $statUpdatedAt > 0 ? $statUpdatedAt : $now);
+			$newDays = fgDadataLimitDaysAdd($days, $stat, $statUpdatedAt > 0 ? $statUpdatedAt : $now);
+			if ($newDays !== $days)
+			{
+				$days = $newDays;
+				$state['days'] = $days;
+				$stateDirty = true;
+			}
 		}
 	}
 
 	if ($error === '' && !$fresh)
 	{
 		$error = $lastError;
+	}
+
+	if ($stateDirty)
+	{
+		fgDadataLimitStateSave($state);
 	}
 
 	return [
@@ -285,65 +394,6 @@ function fgDadataLimitFetch(bool $force = false): array
 		'days' => $days,
 		'now' => $now,
 	];
-}
-
-/**
- * @return array<int,array{t:int,d:string,u:int,l:int,s:array|null,b:float|null}>
- */
-function fgDadataLimitHistoryLoad(): array
-{
-	$raw = (string)Option::get(fgDadataLimitConfig()['moduleId'], 'stat_history', '');
-	if ($raw === '')
-	{
-		return [];
-	}
-
-	try
-	{
-		$decoded = Json::decode($raw);
-	}
-	catch (\Throwable $e)
-	{
-		return [];
-	}
-
-	if (!is_array($decoded))
-	{
-		return [];
-	}
-
-	$history = [];
-	foreach ($decoded as $item)
-	{
-		if (!is_array($item) || !isset($item['t'], $item['d']))
-		{
-			continue;
-		}
-
-		$services = null;
-		if (isset($item['s']) && is_array($item['s']))
-		{
-			$services = [];
-			foreach ($item['s'] as $key => $value)
-			{
-				if (is_numeric($value))
-				{
-					$services[(string)$key] = max(0, (int)$value);
-				}
-			}
-		}
-
-		$history[] = [
-			't' => (int)$item['t'],
-			'd' => (string)$item['d'],
-			'u' => (int)($item['u'] ?? 0),
-			'l' => (int)($item['l'] ?? 0),
-			's' => $services,
-			'b' => isset($item['b']) && is_numeric($item['b']) ? (float)$item['b'] : null,
-		];
-	}
-
-	return $history;
 }
 
 /**
@@ -379,68 +429,7 @@ function fgDadataLimitHistoryAdd(array $history, array $sample): array
 		return (int)$a['t'] <=> (int)$b['t'];
 	});
 
-	Option::set(fgDadataLimitConfig()['moduleId'], 'stat_history', Json::encode($history));
-
 	return $history;
-}
-
-/**
- * Дневные агрегаты для графиков дни и месяцы
- *
- * @return array<string,array<string,int>>
- */
-function fgDadataLimitDaysLoad(): array
-{
-	$raw = (string)Option::get(fgDadataLimitConfig()['moduleId'], 'stat_days', '');
-	if ($raw === '')
-	{
-		return [];
-	}
-
-	try
-	{
-		$decoded = Json::decode($raw);
-	}
-	catch (\Throwable $e)
-	{
-		return [];
-	}
-
-	if (!is_array($decoded))
-	{
-		return [];
-	}
-
-	$days = [];
-	foreach ($decoded as $date => $services)
-	{
-		$date = (string)$date;
-		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($services))
-		{
-			continue;
-		}
-
-		$clean = [];
-		foreach ($services as $key => $value)
-		{
-			if ($key === '_updated')
-			{
-				$clean['_updated'] = (int)$value;
-			}
-			elseif (is_numeric($value))
-			{
-				$clean[(string)$key] = max(0, (int)$value);
-			}
-		}
-		$days[$date] = $clean;
-	}
-
-	return $days;
-}
-
-function fgDadataLimitDaysSave(array $days): void
-{
-	Option::set(fgDadataLimitConfig()['moduleId'], 'stat_days', Json::encode($days));
 }
 
 /**
@@ -476,8 +465,6 @@ function fgDadataLimitDaysAdd(array $days, array $stat, int $ts): array
 			unset($days[$day]);
 		}
 	}
-
-	fgDadataLimitDaysSave($days);
 
 	return $days;
 }
