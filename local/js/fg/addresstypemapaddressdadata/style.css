@@ -1,0 +1,431 @@
+.map-address-inputs-wrapper {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.map-address-entry {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.address-control-mode-switch-wrapper {
+	margin-bottom: -4px;
+}
+
+.address-control-mode-switch {
+	cursor: pointer;
+	color: #2066b0;
+	font-size: 13px;
+	border-bottom: 1px dashed #2066b0;
+	user-select: none;
+}
+
+.map-address-map {
+	position: relative;
+	width: 100%;
+	height: 225px;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-radius: 6px;
+	overflow: hidden;
+	background: #e9ecef;
+}
+
+.map-address-map .location-osm-map-container,
+.map-address-view-map .location-osm-map-container {
+	width: 100%;
+	height: 100%;
+}
+
+/* Плотная сетка без просветов. */
+.map-address-coords,
+.map-address-dadata {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px 8px;
+	align-items: start;
+}
+
+/* Убираем 15px-й отступ у плиток */
+.map-address-coords .ui-entity-editor-content-block,
+.map-address-dadata .ui-entity-editor-content-block,
+.map-address-coords .ui-entity-editor-field-text,
+.map-address-dadata .ui-entity-editor-field-text {
+	margin: 0;
+	min-width: 0;
+}
+
+.map-address-coords .ui-entity-editor-block-title,
+.map-address-dadata .ui-entity-editor-block-title {
+	margin: 0 0 5px;
+}
+
+.map-address-coords .ui-ctl,
+.map-address-dadata .ui-ctl {
+	min-width: 0;
+}
+
+.map-address-coords .ui-ctl-element,
+.map-address-dadata .ui-ctl-element {
+	width: 100%;
+}
+
+.map-address-readonly {
+	background-color: #f2f4f6;
+	color: #535c69;
+	padding-right: 26px;
+	background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'><rect x='4' y='11' width='16' height='10' rx='2'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>");
+	background-repeat: no-repeat;
+	background-position: right 6px center;
+	background-size: 12px 12px;
+	cursor: default;
+}
+
+/* Карта в режиме просмотра. */
+.map-address-view-map {
+	position: relative;
+	width: 100%;
+	height: 180px;
+	margin-top: 6px;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-radius: 6px;
+	overflow: hidden;
+	background: #e9ecef;
+}
+
+.map-address-resize {
+	height: 10px;
+	cursor: ns-resize;
+	position: relative;
+	z-index: 500;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	user-select: none;
+}
+
+.map-address-resize::after {
+	content: '';
+	width: 44px;
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(0, 0, 0, 0.18);
+	transition: background 120ms;
+}
+
+.map-address-resize:hover::after {
+	background: rgba(0, 0, 0, 0.35);
+}
+
+.map-address-hidden-input {
+	display: none !important;
+}
+
+.map-address-osm-fields {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px 8px;
+	margin-bottom: 6px;
+}
+
+.map-address-osm-fields > .ui-entity-editor-content-block,
+.map-address-osm-fields > .ui-entity-editor-field-text {
+	margin: 0;
+	min-width: 0;
+}
+
+/* Точки объектов на карте */
+.map-address-project-markers {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 450;
+	overflow: hidden;
+}
+
+.map-address-project-marker {
+	position: absolute;
+	width: 14px;
+	height: 14px;
+	margin: -7px 0 0 -7px;
+	border-radius: 50%;
+	background: #e05252;
+	border: 2px solid #fff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.map-address-project-marker:hover {
+	transform: scale(1.25);
+}
+
+.map-address-project-popup {
+	position: absolute;
+	z-index: 600;
+	max-width: 220px;
+	padding: 6px 10px;
+	background: #fff;
+	border-radius: 6px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+	font-size: 12px;
+	line-height: 16px;
+	color: #333;
+	pointer-events: auto;
+}
+.map-address-project-popup-title {
+	font-weight: bold;
+	margin-bottom: 4px;
+}
+
+.map-address-project-popup-address {
+	color: #666;
+	margin-bottom: 6px;
+}
+
+.map-address-project-popup-user {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	text-decoration: none;
+	color: #2066b0;
+}
+
+.map-address-project-popup-avatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex: 0 0 24px;
+}
+
+.map-address-project-popup-avatar-empty {
+	background: #ccd0d4;
+	display: inline-block;
+}
+
+.map-address-project-popup-name {
+	font-size: 12px;
+}
+
+/* Подсказки Dadata в строке поиска */
+.map-address-suggest {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	margin-top: 2px;
+	z-index: 1200;
+	background: #fff;
+	border: 1px solid rgba(0, 0, 0, 0.16);
+	border-radius: 6px;
+	box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+	max-height: 320px;
+	overflow-y: auto;
+	display: none;
+	text-align: left;
+}
+
+.map-address-suggest.visible {
+	display: block;
+}
+
+.map-address-suggest-item {
+	padding: 8px 12px;
+	font-size: 13px;
+	line-height: 16px;
+	color: #333;
+	cursor: pointer;
+	border-bottom: 1px solid #f0f0f0;
+}
+
+.map-address-suggest-item:last-child {
+	border-bottom: none;
+}
+
+.map-address-suggest-item:hover {
+	background: #f2f6f9;
+}
+
+.map-address-suggest-empty {
+	padding: 8px 12px;
+	font-size: 13px;
+	color: #999;
+}
+
+.map-address-required {
+	color: #e05252;
+}
+
+/* Overlay с координатами/Dadata на карте */
+.map-address-map-overlay {
+	position: absolute;
+	left: 10px;
+	top: 88px;
+	z-index: 900;
+	pointer-events: none;
+	max-width: 210px;
+	padding: 6px 8px;
+	background: rgba(255, 255, 255, 0.78);
+	border: 1px solid rgba(0, 0, 0, 0.10);
+	border-radius: 8px;
+	font-size: 11px;
+	line-height: 15px;
+	color: #333;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.map-address-map-overlay .map-address-coords,
+.map-address-map-overlay .map-address-dadata {
+	display: flex;
+	flex-direction: column;
+	gap: 2px 0;
+}
+
+.map-address-info-item {
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
+.map-address-info-label {
+	color: #8a8f98;
+}
+
+.map-address-info-value {
+	color: #333;
+}
+
+/* Мини-карта адреса, превью тайла OSM */
+.fg-map-thumb {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 44px;
+	height: 32px;
+	margin-right: 6px;
+	vertical-align: -9px;
+	border-radius: 4px;
+	border: 1px solid rgba(0, 0, 0, .08);
+	background-color: #eef2f4;
+	background-size: cover;
+	background-position: center;
+	flex: 0 0 auto;
+}
+
+.crm-kanban-item-fields-item-value .map-address-view-map {
+	display: none;
+}
+
+/* Карточка канбана: превью карты на всю ширину карточки */
+.crm-kanban-item-fields-item-value .fields.address .field-item {
+	display: block;
+}
+
+.crm-kanban-item-fields-item-value .fields.address .field-item .fg-map-thumb {
+	display: block !important;
+	width: 100% !important;
+	height: 120px;
+	margin: 0 0 4px;
+	vertical-align: baseline;
+	border-radius: 6px;
+	background-size: cover;
+	background-position: center;
+}
+
+.fg-map-thumb {
+	--fg-pin-width: 16px;
+	--fg-pin-height: 24px;
+	position: relative;
+}
+
+.fg-map-thumb::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: var(--fg-pin-width);
+	height: var(--fg-pin-height);
+	margin-left: calc(var(--fg-pin-width) / -2);
+	margin-top: calc(var(--fg-pin-height) * -1);
+	background: url("/bitrix/js/location/osm/leaflet/images/marker-icon.svg") no-repeat center / contain;
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35));
+	pointer-events: none;
+}
+
+.crm-kanban-item-fields-item-value .fields.address .field-item .fg-map-thumb {
+	--fg-pin-width: 22px;
+	--fg-pin-height: 33px;
+}
+
+/* Заглушка «точка на карте не указана» */
+.fg-map-thumb--empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	padding: 2px;
+	background-color: #f4f6f8;
+	background-image: repeating-linear-gradient(135deg, #f4f6f8 0 6px, #e9edf1 6px 12px);
+	border: 1px dashed #c7cfd7;
+	box-sizing: border-box;
+}
+
+.fg-map-thumb--empty::after {
+	display: none;
+}
+
+.fg-map-thumb--empty .fg-map-thumb__note {
+	display: none;
+	font-size: 11px;
+	line-height: 13px;
+	color: #8a9199;
+	text-align: center;
+	padding: 0 6px;
+}
+
+/* Превью крупное */
+.crm-kanban-item-fields-item-value .fields.address .field-item .fg-map-thumb--empty .fg-map-thumb__note {
+	display: block;
+}
+
+/* Контейнер значения в карточке канбана сжимается по содержимому */
+.crm-kanban-item-fields-item-value:has(.fg-map-thumb) {
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
+.crm-kanban-item-fields-item-value .fields.address.field-wrap {
+	display: block;
+	width: 100%;
+}
+
+.map-address-project-popup-project {
+	display: block;
+	margin-top: 6px;
+	color: var(--ui-color-text-primary, #1f2733);
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.map-address-project-popup-project:hover {
+	color: var(--ui-color-accent-main-primary, #2067b0);
+}
+
+.map-address-project-popup-meta {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin-top: 4px;
+	color: var(--ui-color-text-secondary, #6a7686);
+	font-size: 12px;
+	line-height: 16px;
+}
+
+.map-address-project-popup-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+}

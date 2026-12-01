@@ -2,8 +2,16 @@
 
 use Bitrix\Main\Loader;
 
+/**
+ * Тип поля индикатор риска для CRM со списком уровней и цветным бейджем
+ */
 class RiskIndicator
 {
+    /**
+     * Получение описания типа поля для ядра
+     *
+     * @return array<string, mixed>
+     */
     public static function GetUserTypeDescription()
     {
         return [
@@ -16,8 +24,12 @@ class RiskIndicator
         ];
     }
 
-    
-    // Редактирование
+    /**
+     * Рендеринг поля в режиме редактирования
+     *
+     * @param array<string, mixed> $userField описание поля
+     * @param array<string, mixed> $htmlControl параметры контрола
+     */
     public static function GetEditFormHTML($userField, $htmlControl)
     {
         $value = $htmlControl['VALUE'] ?? '';
@@ -36,7 +48,12 @@ class RiskIndicator
         return $html;
     }
 
-    // Просмотр
+    /**
+     * Рендеринг поля в режиме просмотра с цветным бейджем
+     *
+     * @param array<string, mixed> $userField описание поля
+     * @param array<string, mixed> $htmlControl параметры контрола
+     */
     public static function GetAdminListViewHTML($userField, $htmlControl)
     {
         $value = (int)($htmlControl['VALUE'] ?? 0);
@@ -64,5 +81,7 @@ class RiskIndicator
     }
 }
 
-// Регистрация для CRM
+/**
+ * Регистрация обработчика типа поля в CRM
+ */
 AddEventHandler('main', 'OnUserTypeBuildList', ['RiskIndicator', 'GetUserTypeDescription']);

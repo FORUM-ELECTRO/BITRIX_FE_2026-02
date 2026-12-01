@@ -1208,6 +1208,14 @@ $arUrlRewrite=array (
     'PATH' => '/call/index.php',
     'SORT' => 100,
   ),
+  283 => 
+  array (
+    'CONDITION' => '#^/extranet/docs/pub/s/#',
+    'RULE' => '',
+    'ID' => '',
+    'PATH' => '/bitrix/services/disk/short_public_link.php',
+    'SORT' => 100,
+  ),
   98 => 
   array (
     'CONDITION' => '#^/crm/configs/preset/#',
@@ -1302,6 +1310,14 @@ $arUrlRewrite=array (
     'RULE' => '',
     'ID' => 'bitrix:biconnector.apachesuperset.workspace_analytic.controller',
     'PATH' => '/bi/unused_elements/index.php',
+    'SORT' => 100,
+  ),
+  284 => 
+  array (
+    'CONDITION' => '#^/site_rp/docs/pub/s/#',
+    'RULE' => '',
+    'ID' => '',
+    'PATH' => '/bitrix/services/disk/short_public_link.php',
     'SORT' => 100,
   ),
   114 => 
@@ -1950,6 +1966,14 @@ $arUrlRewrite=array (
     'RULE' => '',
     'ID' => 'bitrix:landing.start',
     'PATH' => '/site_oo/kb/index.php',
+    'SORT' => 100,
+  ),
+  285 => 
+  array (
+    'CONDITION' => '#^/docs/pub/s/#',
+    'RULE' => '',
+    'ID' => '',
+    'PATH' => '/bitrix/services/disk/short_public_link.php',
     'SORT' => 100,
   ),
   80 => 

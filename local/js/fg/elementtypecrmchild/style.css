@@ -1,0 +1,834 @@
+.fg-crmchild {
+	display: block;
+}
+
+.fg-crmchild__control {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 4px 8px;
+	border: 1px solid #c6c6c6;
+	border-radius: 8px;
+	background: #fff;
+	cursor: pointer;
+	transition: border-color .15s ease;
+}
+
+.fg-crmchild__control:hover {
+	border-color: #9aa5b1;
+}
+
+.fg-crmchild__control--filled {
+	min-height: 48px;
+	padding: 4px;
+}
+
+.fg-crmchild-tile {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-width: 0;
+	font-family: inherit;
+}
+
+.fg-crmchild-tile__map {
+	display: block;
+	position: relative;
+	flex: 0 0 auto;
+	width: 64px;
+	height: 48px;
+	border-radius: 8px;
+	overflow: hidden;
+	background-color: var(--ui-color-base-8, #eef2f4);
+	background-size: cover;
+	background-position: center;
+	text-decoration: none;
+}
+
+.fg-crmchild-tile--small .fg-crmchild-tile__map {
+	width: 48px;
+	height: 40px;
+}
+
+.fg-crmchild-tile__pin {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 12px;
+	height: 16px;
+	margin: -16px 0 0 -6px;
+	/* Маркер — тот же файл, что рисует карта (bitrix/js/location/osm/leaflet/images/marker-icon.svg */
+	background: url("/bitrix/js/location/osm/leaflet/images/marker-icon.svg") no-repeat center / contain;
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35));
+	pointer-events: none;
+}
+
+.fg-crmchild-tile__body {
+	display: block;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.fg-crmchild-tile__meta {
+	display: block;
+	margin-top: 5px;
+	min-width: 0;
+}
+
+.fg-crmchild-tile__title {
+	display: block;
+	font-size: 14px;
+	line-height: 18px;
+	font-weight: var(--ui-font-weight-medium, 500);
+	color: var(--ui-color-base-1, #333);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Шкала стадии как в гриде CRM */
+.fg-crmchild-tile__stagebar {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	flex: 0 0 auto;
+}
+
+.fg-crmchild-tile__stagebar-seg {
+	display: block;
+	width: 22px;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--ui-color-base-8, #e8ebee);
+}
+
+.fg-crmchild-tile__stagebar-seg.is-filled {
+	background: var(--ui-color-base-5, #b4bcc5);
+}
+
+.fg-crmchild-tile__stagename {
+	display: block;
+	margin-top: 4px;
+	font-size: 12px;
+	line-height: 15px;
+	color: var(--ui-color-base-4, #828b95);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fg-crmchild-tile__address {
+	display: block;
+	margin-top: 3px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--ui-color-base-4, #828b95);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fg-crmchild-popup {
+	max-height: 380px;
+	overflow-y: auto;
+	padding: 4px 0;
+}
+
+.fg-crmchild-popup__row {
+	padding: 6px 10px;
+	cursor: pointer;
+}
+
+.fg-crmchild-popup__row:hover {
+	background: #f2f5f7;
+}
+
+.fg-crmchild-popup__empty {
+	padding: 16px;
+	color: #828b95;
+	font-size: 13px;
+	text-align: center;
+}
+
+/* Заглушка, когда в смарте нет карты/координат */
+.fg-crmchild-tile__map--empty {
+	background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23a0a8b1' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z'/%3E%3Cpath d='M9 4v14M15 6v14'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 22px 22px;
+	background-color: #f4f6f8;
+}
+
+/* «+ Выбрать» штатный ui.tile.selector. */
+.fg-crmchild__select {
+	position: relative;
+	display: inline-block;
+	margin: 0 7px 0 18px;
+	border-top: 1px solid transparent;
+	border-bottom: 1px solid transparent;
+	line-height: 17px;
+	font-weight: 500;
+	color: #2067b0;
+	cursor: pointer;
+}
+
+.fg-crmchild__select:before {
+	content: '';
+	display: inline-block;
+	height: 8px;
+	width: 8px;
+	margin: 0 6px 0 -12px;
+	background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAH0lEQVQoz2NgQAIK6Rv+gzADLkCeApggLkxYAe0dCQDF5T3p5/14OgAAAABJRU5ErkJggg==) no-repeat center;
+}
+
+.fg-crmchild__select:hover {
+	border-bottom-color: #2067b0;
+}
+
+/* «Создать» штатный crm-element-button-open */
+.fg-crmchild .crm-element-button-open {
+	padding-top: 5px;
+	margin-top: 8px;
+}
+
+.fg-crmchild .crm-element-button-open span {
+	border-bottom: 1px dashed #0069C4;
+	outline: medium none;
+	text-decoration: none;
+	margin-right: 5px;
+	color: #2067b0;
+}
+
+.fg-crmchild .crm-element-button-open span:hover {
+	border-bottom: 1px dashed #E00000;
+	cursor: pointer;
+	color: #2067b0;
+}
+
+.fg-crmchild__clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	align-self: center;
+	margin-left: auto;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	color: var(--ui-color-base-4, #959ca4);
+	cursor: pointer;
+	background: transparent;
+	transition: background-color .12s ease, color .12s ease;
+}
+
+.fg-crmchild__clear svg {
+	display: block;
+}
+
+.fg-crmchild__clear:hover {
+	background: var(--ui-color-base-8, #eef2f4);
+	color: var(--ui-color-base-1, #535c69);
+}
+
+/* Контейнер значений + элементы */
+.fg-crmchild__values {
+	display: flex;
+	flex-direction: column;
+	flex-wrap: nowrap;
+	gap: 0;
+	align-items: stretch;
+	min-height: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	font-family: var(--ui-font-family-primary, "Open Sans", "Helvetica Neue", Arial, sans-serif);
+	cursor: pointer;
+}
+
+.fg-crmchild__values:hover {
+	background: transparent;
+}
+
+.fg-crmchild__values--empty {
+	padding: 4px 8px;
+}
+
+.fg-crmchild__values--view {
+	cursor: default;
+}
+
+.fg-crmchild__values--view:hover {
+	border-color: #c6c6c6;
+}
+
+.fg-crmchild__value {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	width: 100%;
+	padding: 9px 0;
+	border-top: 1px solid var(--ui-color-base-8, #e8ebee);
+	transition: background-color .12s ease;
+}
+
+/* Несколько значений с вертикальным списоком */
+.fg-crmchild__value:first-child {
+	padding-top: 2px;
+	border-top: none;
+}
+
+/* Свёрнутый список и первые 3 строки. */
+.fg-crmchild__value--hidden {
+	display: none !important;
+}
+
+.fg-crmchild__toggle {
+	display: inline-block;
+	margin-top: 6px;
+	padding: 2px 0;
+	font-size: 13px;
+	line-height: 18px;
+	color: var(--ui-color-link-primary-base, #0b66c3);
+	cursor: pointer;
+}
+
+.fg-crmchild__toggle:hover {
+	text-decoration: underline;
+}
+
+/* Кнопка «+ Добавить» под списком в режиме редактирования */
+.fg-crmchild__add {
+	display: inline-block;
+	margin-top: 8px;
+	padding: 2px 0;
+	font-size: 14px;
+	line-height: 20px;
+	color: var(--ui-color-link-primary-base, #0b66c3);
+	cursor: pointer;
+}
+
+.fg-crmchild__add:hover {
+	text-decoration: underline;
+}
+
+/* Круглый аватар, имя, адрес, стадия */
+.fg-crmchild-tile {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-width: 0;
+	font-family: var(--ui-font-family-primary, "Open Sans", "Helvetica Neue", Arial, sans-serif);
+}
+
+.fg-crmchild-tile__avatar {
+	display: block;
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background-color: var(--ui-color-base-8, #eef2f4);
+	background-position: center;
+	background-size: cover;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06);
+	text-decoration: none;
+}
+
+.fg-crmchild-tile__avatar--empty {
+	background-image: none;
+}
+
+.fg-crmchild-tile__body {
+	display: block;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.fg-crmchild-tile__title {
+	display: block;
+	font-size: 14px;
+	line-height: 18px;
+	font-weight: var(--ui-font-weight-medium, 500);
+	color: var(--ui-color-base-1, #333);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fg-crmchild-tile__address {
+	display: block;
+	margin-top: 1px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--ui-color-base-4, #828b95);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fg-crmchild-tile__stage {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-top: 3px;
+	font-size: 11px;
+	line-height: 14px;
+	color: var(--ui-color-base-4, #828b95);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fg-crmchild-tile__stage-dot {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background-color: var(--ui-color-base-5, #b4bcc5);
+}
+
+.fg-crmchild__value {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 8px 0;
+	border-top: 1px solid var(--ui-color-base-8, #e8ebee);
+	transition: background-color .12s ease;
+}
+
+.fg-crmchild__value:hover {
+	background-color: var(--ui-color-base-9, #f8f9fa);
+}
+
+.fg-crmchild__value:first-child {
+	padding-top: 4px;
+	border-top: none;
+}
+
+.fg-crmchild__clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	margin-left: auto;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	color: var(--ui-color-base-4, #959ca4);
+	background: transparent;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity .12s ease, background-color .12s ease, color .12s ease;
+}
+
+.fg-crmchild__value:hover .fg-crmchild__clear {
+	opacity: 1;
+}
+
+.fg-crmchild__clear:hover {
+	background: var(--ui-color-base-8, #eef2f4);
+	color: var(--ui-color-base-1, #535c69);
+}
+
+.fg-crmchild__add {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 10px;
+	padding: 2px 0;
+	font-size: 14px;
+	line-height: 20px;
+	color: var(--ui-color-link-primary-base, #0b66c3);
+	cursor: pointer;
+}
+
+.fg-crmchild__add:hover {
+	text-decoration: underline;
+}
+
+.fg-crmchild__toggle {
+	display: inline-block;
+	margin-top: 8px;
+	padding: 2px 0;
+	font-size: 13px;
+	line-height: 18px;
+	color: var(--ui-color-link-primary-base, #0b66c3);
+	cursor: pointer;
+}
+
+.fg-crmchild__toggle:hover {
+	text-decoration: underline;
+}
+
+/* Белые строки + чёткая шкала стадии */
+.fg-crmchild__value {
+	background-color: var(--ui-color-background-primary, #fff);
+}
+
+.fg-crmchild__value:hover {
+	background-color: var(--ui-color-base-9, #f8f9fa);
+}
+
+.fg-crmchild-tile__meta {
+	display: block;
+	margin-top: 5px;
+	min-width: 0;
+}
+
+.fg-crmchild-tile__stagebar {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	margin-bottom: 4px;
+}
+
+.fg-crmchild-tile__stagebar-seg {
+	display: block;
+	flex: 0 0 auto;
+	width: 26px;
+	height: 7px;
+	border-radius: 2px;
+	background: #e3e7ea;
+}
+
+.fg-crmchild-tile__stagebar-seg.is-filled {
+	background: #c3cad0;
+}
+
+.fg-crmchild-tile__stagename {
+	display: block;
+	font-size: 12px;
+	line-height: 15px;
+	color: var(--ui-color-base-4, #828b95);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Типографика как в карточке B24 */
+.fg-crmchild-tile,
+.fg-crmchild__values {
+	font-family: inherit;
+}
+
+.fg-crmchild-tile__title {
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 19px;
+	font-weight: 400;
+	color: var(--ui-color-base-2, #525c69);
+}
+
+.fg-crmchild-tile__address {
+	font-family: inherit;
+	margin-top: 2px;
+	font-size: 13px;
+	line-height: 17px;
+	font-weight: 400;
+	color: var(--ui-color-base-4, #828b95);
+}
+
+.fg-crmchild-tile__stagename {
+	font-family: inherit;
+	font-size: 12px;
+	line-height: 15px;
+	font-weight: 400;
+	color: var(--ui-color-base-4, #828b95);
+}
+
+.fg-crmchild__add,
+.fg-crmchild__toggle {
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 400;
+}
+
+/* Разделение строк и контейнер с рамкой */
+.fg-crmchild__values {
+	padding: 0 12px;
+	border: 1px solid var(--ui-color-base-7, #dfe3e7);
+	border-radius: 10px;
+	background: var(--ui-color-background-primary, #fff);
+}
+
+.fg-crmchild__values:hover {
+	border-color: var(--ui-color-base-6, #cfd6dc);
+}
+
+.fg-crmchild__value {
+	padding: 10px 0;
+	border-top: 1px solid var(--ui-color-base-8, #edf0f2);
+	background: var(--ui-color-background-primary, #fff);
+}
+
+.fg-crmchild__value:first-child {
+	padding-top: 10px;
+	border-top: none;
+}
+
+.fg-crmchild__value:hover {
+	background: var(--ui-color-base-9, #f8f9fa);
+}
+
+/* Рамка и скругления */
+.fg-crmchild__values {
+	border: 1px solid #d5d9dc;
+	border-radius: 12px;
+	background: #fff;
+	padding: 2px 14px;
+}
+
+.fg-crmchild__values--view:hover,
+.fg-crmchild__values:hover {
+	border-color: #c3cad1;
+}
+
+.fg-crmchild__value {
+	border-top: 1px solid #eef0f2;
+	background: #fff;
+	padding: 10px 0;
+}
+
+.fg-crmchild__value:first-child {
+	border-top: none;
+	padding-top: 12px;
+}
+
+.fg-crmchild__value:last-child {
+	padding-bottom: 12px;
+}
+
+/* Копия стилей из поля «Наблюдатели» */
+.fg-crmchild__values {
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+}
+
+.fg-crmchild__values:hover {
+	border: none;
+}
+
+.fg-crmchild__value {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 13px 10px;
+	margin: 0 0 5px;
+	border: 1px solid #edeef0;
+	border-radius: 12px;
+	background: #fdfdfd;
+}
+
+.fg-crmchild__value:first-child,
+.fg-crmchild__value:last-child {
+	padding: 13px 10px;
+	border-top: 1px solid #edeef0;
+}
+
+.fg-crmchild__value:hover {
+	background: #f8f9fa;
+}
+
+.fg-crmchild-tile__avatar {
+	width: 30px;
+	height: 30px;
+	box-shadow: none;
+}
+
+.fg-crmchild-tile__title {
+	font-size: 15px;
+	line-height: 17px;
+	font-weight: 400;
+	color: #2067b0;
+}
+
+.fg-crmchild-tile__address {
+	margin-top: 1px;
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 400;
+	color: #80868e;
+}
+
+.fg-crmchild-tile__stagename {
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 400;
+	color: #80868e;
+}
+
+.fg-crmchild-tile__stagebar {
+	margin: 4px 0 2px;
+	gap: 2px;
+}
+
+.fg-crmchild-tile__stagebar-seg {
+	width: 22px;
+	height: 6px;
+	background: #eef0f2;
+}
+
+.fg-crmchild__add,
+.fg-crmchild__toggle {
+	margin-top: 4px;
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 400;
+	color: #333;
+}
+
+.fg-crmchild__add:hover,
+.fg-crmchild__toggle:hover {
+	color: #2067b0;
+	text-decoration: none;
+}
+
+/* Отступ справа в просмотре и в редактировании */
+.fg-crmchild {
+	margin: 0;
+	padding: 0;
+}
+
+.fg-crmchild__values {
+	margin: 0;
+}
+
+.fg-crmchild__add {
+	margin-right: 0;
+}
+
+/* Плашка «Создать объект» — в рамке как у объекта, с заглушкой карты. */
+.fg-crmchild__value--create {
+	border-style: dashed;
+	border-color: #d5d9dc;
+	background: #fbfcfd;
+	cursor: pointer;
+}
+
+.fg-crmchild__value--create:hover {
+	background: #f4f7fa;
+	border-color: #b9c2ca;
+}
+
+.fg-crmchild-tile__avatar--create {
+	position: relative;
+	background-color: #eef2f4;
+	background-image: none;
+}
+
+.fg-crmchild-tile__avatar--create::before {
+	content: '+';
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 18px;
+	line-height: 1;
+	color: #8a9199;
+}
+
+.fg-crmchild-tile__title--create {
+	color: var(--ui-color-link-primary-base, #0b66c3);
+	font-weight: 400;
+}
+
+/* Контрол в рамке как у штатных полей B24. */
+.fg-crmchild__create {
+	display: block;
+	margin: 5px 0 0;
+	padding: 9px 12px;
+	border: 1px solid #d5d9dc;
+	border-radius: 8px;
+	background: #fff;
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 400;
+	color: #2067b0;
+	cursor: pointer;
+	transition: border-color .12s ease, background-color .12s ease;
+}
+
+.fg-crmchild__create:hover {
+	border-color: #c3cad1;
+	background: #f8f9fa;
+}
+
+/* Старые стили плашки-создания не используются */
+.fg-crmchild__value--create,
+.fg-crmchild-tile__avatar--create,
+.fg-crmchild-tile__title--create {
+	display: none;
+}
+
+/* Отступ 16px от блока карточки. */
+.fg-crmchild__values {
+	margin-right: 16px;
+}
+
+.fg-crmchild__create {
+	margin-right: 16px;
+}
+
+/* Точная подгонка под правый край штатных полей */
+.fg-crmchild__values,
+.fg-crmchild__create {
+	margin-right: 22px;
+}
+
+
+/* Отступ справа задаём на корне */
+.fg-crmchild {
+	padding: 0;
+	margin: 0;
+}
+
+.fg-crmchild__values {
+	margin: 0 22px 0 0;
+	padding: 0;
+}
+
+.fg-crmchild__create {
+	display: block;
+	width: auto;
+	box-sizing: border-box;
+	margin: 5px 22px 0 0;
+	padding: 9px 12px;
+	border: 1px solid #d5d9dc;
+	border-radius: 6px;
+	background: #fff;
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: var(--ui-font-weight-medium, 500);
+	color: #2067b0;
+	cursor: pointer;
+}
+
+.fg-crmchild__create:hover {
+	border-color: #c3cad1;
+	background: #f8f9fa;
+}
+
+.fg-crmchild .fg-crmchild__values,
+.fg-crmchild .fg-crmchild__create {
+	margin-right: 6px;
+}
+
+a.fg-crmchild-tile__title {
+	color: #2067b0;
+	text-decoration: none;
+}
+
+a.fg-crmchild-tile__title:hover {
+	text-decoration: underline;
+}
