@@ -18,6 +18,13 @@ define('CORRESPONDENCE_ENTITY_TYPE_ID', 1126);
 // Действие для очистки дочерних полей другой зависимости
 class ClearWrongDependencyFields extends Operation\Action
 {
+	/**
+	 * Получение кодов неактивных дочерних полей
+	 *
+	 * @param array $dependenciesList список зависимостей
+	 * @param Item $item элемент смарт-процесса
+	 * @return array<int, string>
+	 */
 	private function getChildFieldCodesToClear($dependenciesList, $item)
 	{
 		// Коды всех дочерних полей
@@ -51,6 +58,12 @@ class ClearWrongDependencyFields extends Operation\Action
 		return array_diff($childFieldCodes, $activeChildFieldCodes);
 	}
 
+	/**
+	 * Очистка значений полей элемента
+	 *
+	 * @param Item $item элемент смарт-процесса
+	 * @param array<int, string> $fieldCodesToClear коды полей
+	 */
 	private function clearFields(&$item, $fieldCodesToClear)
 	{
 		foreach ($fieldCodesToClear as $fieldCode) {
@@ -58,6 +71,12 @@ class ClearWrongDependencyFields extends Operation\Action
 		}
 	}
 
+	/**
+	 * Очистка полей не входящих в выбранную цепочку зависимостей
+	 *
+	 * @param Item $item элемент смарт-процесса
+	 * @return Result
+	 */
 	public function process(Item $item): Result
 	{
 		$result = new Result();
@@ -106,6 +125,12 @@ class ClearWrongDependencyFields extends Operation\Action
 // Действие для проверки обязательного заполнения зависимых дочерних полей
 class CheckRequiredDependencyChildFields extends Operation\Action
 {
+	/**
+	 * Проверка заполнения обязательных дочерних полей
+	 *
+	 * @param Item $item элемент смарт-процесса
+	 * @return Result
+	 */
 	public function process(Item $item): Result
 	{
 		$result = new Result();
@@ -181,6 +206,13 @@ class CheckRequiredDependencyChildFields extends Operation\Action
 // Фабрика для СП Договор
 class ContractFactory extends Service\Factory\Dynamic {
 
+	/**
+	 * Получение операции добавления с проверками зависимостей
+	 *
+	 * @param Item $item элемент смарт-процесса
+	 * @param Context|null $context контекст операции
+	 * @return Operation\Add
+	 */
 	public function getAddOperation(Item $item, Context $context = null): Operation\Add
 	{
 		$operation = parent::getAddOperation($item, $context);
@@ -198,6 +230,13 @@ class ContractFactory extends Service\Factory\Dynamic {
 		return $operation;
 	}
 
+	/**
+	 * Получение операции обновления с проверками зависимостей
+	 *
+	 * @param Item $item элемент смарт-процесса
+	 * @param Context|null $context контекст операции
+	 * @return Operation\Update
+	 */
 	public function getUpdateOperation(Item $item, Context $context = null): Operation\Update
 	{
 		$operation = parent::getUpdateOperation($item, $context);
@@ -220,6 +259,12 @@ class ContractFactory extends Service\Factory\Dynamic {
 // Подмена сервиса Crm\Container, в нём мы прописываем собственные фабрики для Смарт-процессов
 class Container extends Service\Container
 {
+	/**
+	 * Получение фабрики смарт-процесса с подменой для договоров
+	 *
+	 * @param int $entityTypeId тип сущности
+	 * @return Service\Factory|null
+	 */
 	public function getFactory(int $entityTypeId): ?Service\Factory
 	{
 		if (($entityTypeId == CONTRACT_ENTITY_TYPE_ID) || ($entityTypeId == CORRESPONDENCE_ENTITY_TYPE_ID))

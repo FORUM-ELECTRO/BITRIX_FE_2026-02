@@ -1,5 +1,9 @@
 <?
 
+/**
+ * Константы проекта используемые обработчиками
+ */
+
 define('DEBUG_FILE_NAME', 'debug.txt');
 define('TECH_USER_ID', '1668');
 define('TECH_SUPPORT_GROUP_ID', '541');
