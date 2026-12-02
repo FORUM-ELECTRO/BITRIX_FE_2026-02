@@ -83,7 +83,9 @@ class MapAddressUfComponent extends BaseUfComponent implements Controllerable
 	 */
 	public function pointsAction(int $entityTypeId = 164): array
 	{
-		return (new ProjectsController())->pointsAction($entityTypeId, [], 500, false);
+		// Только адреса и координаты (light) — без карточных данных проекта.
+		// Полный набор (client, заявки, предложения) выдаёт pointAction с per-record проверкой.
+		return (new ProjectsController())->pointsAction($entityTypeId, [], 500, true);
 	}
 }
 

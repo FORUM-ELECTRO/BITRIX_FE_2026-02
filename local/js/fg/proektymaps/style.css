@@ -271,6 +271,8 @@
 }
 
 .fg-map-picker__dropdown {
+	/* fixed: JS считает left/top от вьюпорта (getBoundingClientRect) */
+	position: fixed;
 	z-index: 1500;
 	max-height: 360px;
 	padding: 6px;

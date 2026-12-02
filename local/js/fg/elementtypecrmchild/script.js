@@ -59,7 +59,8 @@
 			values: (cfg.items || []).slice(),
 			loading: false,
 			popup: null,
-			parentIds: []
+			parentIds: [],
+			saveSequence: 0
 		};
 
 		/**
@@ -567,6 +568,10 @@
 				return;
 			}
 
+			// Каждое сохранение получает номер; ответ устаревшего запроса игнорируется,
+			// чтобы параллельные delete/add не перезаписали друг друга.
+			var saveSequence = ++state.saveSequence;
+
 			BX.ajax.runComponentAction('fg:crm.field.element.child', 'saveValue', {
 				mode: 'class',
 				data: {
@@ -576,6 +581,9 @@
 					values: values
 				}
 			}).then(function () {
+				if (saveSequence !== state.saveSequence) {
+					return;
+				}
 				syncModelValue(values);
 			}).catch(function (error) {
 				if (window.console && console.error) {

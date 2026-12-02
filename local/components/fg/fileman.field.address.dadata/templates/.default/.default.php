@@ -2,6 +2,8 @@
 
 if(!defined("B_PROLOG_INCLUDED") || B_PROLOG_INCLUDED !== true) die();
 
+use Bitrix\Main\Text\HtmlFilter;
+
 /**
  * Вывод текстовых значений адреса построчно
  *
@@ -16,5 +18,6 @@ foreach($arResult['value'] as $value)
 		print '<br>';
 	}
 	$isFirst = false;
-	print (!empty($value) ? $value : '');
+	// Экранирование защищает от XSS: значение поля может содержать HTML из внешних источников
+	print (!empty($value) ? HtmlFilter::encode($value) : '');
 }

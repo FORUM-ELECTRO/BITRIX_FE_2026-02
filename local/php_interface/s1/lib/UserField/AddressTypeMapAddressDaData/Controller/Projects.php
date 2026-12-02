@@ -39,7 +39,19 @@ final class Projects extends Controller
 		bool $light = true
 	): array
 	{
-		return $this->fetchPoints($entityTypeId, $filter, max(1, min(self::MAX_LIMIT, $limit)), $light);
+		$points = $this->fetchPoints($entityTypeId, $filter, max(1, min(self::MAX_LIMIT, $limit)), $light);
+
+		// Light-набор (адреса) виден всем, кто имеет доступ к типу.
+		// Полный набор дополнительно фильтруется по правам на каждую запись.
+		if (!$light)
+		{
+			$points = array_values(array_filter(
+				$points,
+				fn (array $point): bool => $this->canReadItem((int)$point['id'], $entityTypeId)
+			));
+		}
+
+		return $points;
 	}
 
 	/**
@@ -320,10 +332,20 @@ final class Projects extends Controller
 					'lat' => $lat,
 					'lon' => $lon,
 					'title' => mb_substr($title, 0, 120),
+					'address' => (string)$row['ADDRESS_FULL'],
 					'typeId' => (int)$row['TYPE_ID'],
 					'typeName' => (string)$row['TYPE_NAME'],
 					'stageName' => (string)$row['STAGE_NAME'],
 					'stageColor' => (string)$row['STAGE_COLOR'],
+					'type' => [
+						'id' => (int)$row['TYPE_ID'],
+						'name' => (string)$row['TYPE_NAME'],
+					],
+					'stage' => [
+						'id' => (string)$row['STAGE_ID'],
+						'name' => (string)$row['STAGE_NAME'],
+						'color' => (string)$row['STAGE_COLOR'],
+					],
 				];
 
 				continue;
