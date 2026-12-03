@@ -666,10 +666,67 @@ final class ElementTypeCrmChild extends ElementType
 	 * @param int $childTypeId тип дочерней сущности
 	 * @return array<int, array<string, mixed>>
 	 */
+	/**
+	 * Идентификатор элемента-владельца: параметры поля, запрос, реферер карточки.
+	 */
+	private static function resolveOwnerId(array $userField, array $additionalParameters): int
+	{
+		$candidates = [
+			$additionalParameters['ENTITY_VALUE_ID'] ?? null,
+			$additionalParameters['VALUE_ID'] ?? null,
+			$userField['ENTITY_VALUE_ID'] ?? null,
+			$userField['VALUE_ID'] ?? null,
+		];
+
+		foreach ($candidates as $candidate)
+		{
+			$id = (int)$candidate;
+
+			if ($id > 0)
+			{
+				return $id;
+			}
+		}
+
+		try
+		{
+			$request = \Bitrix\Main\Context::getCurrent()->getRequest();
+
+			foreach (['ENTITY_VALUE_ID', 'VALUE_ID', 'ID', 'item_id'] as $key)
+			{
+				$id = (int)$request->get($key);
+
+				if ($id > 0)
+				{
+					return $id;
+				}
+			}
+
+			$referer = (string)$request->getServer()->get('HTTP_REFERER');
+
+			if (preg_match('~/details/(\d+)/~', $referer, $match))
+			{
+				return (int)$match[1];
+			}
+
+			$uri = (string)$request->getRequestUri();
+
+			if (preg_match('~/details/(\d+)/~', $uri, $match))
+			{
+				return (int)$match[1];
+			}
+		}
+		catch (\Throwable $e)
+		{
+		}
+
+		return 0;
+	}
+
 	private static function resolveDisplayItems(array $userField, array $additionalParameters, int $childTypeId): array
 	{
 		$ownerTypeId = self::resolveOwnerTypeId($userField);
-		$ownerId = (int)($additionalParameters['ENTITY_VALUE_ID'] ?? ($userField['ENTITY_VALUE_ID'] ?? 0));
+		$ownerId = self::resolveOwnerId($userField, $additionalParameters);
 
 		if ($ownerTypeId > 0 && $ownerId > 0 && $childTypeId > 0)
 		{
@@ -711,6 +768,18 @@ final class ElementTypeCrmChild extends ElementType
 		foreach ($values as $value)
 		{
 			$items[] = self::resolveItemInfo($childTypeId, $value);
+		}
+
+		if ($items !== [] && $ownerTypeId > 0 && $ownerId > 0 && $childTypeId > 0)
+		{
+			try
+			{
+				(new \Fg\UserField\ElementTypeCrmChild\ChildItemService())
+					->ensureRelations($ownerTypeId, $ownerId, $childTypeId, $values);
+			}
+			catch (\Throwable $e)
+			{
+			}
 		}
 
 		return $items;

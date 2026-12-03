@@ -275,6 +275,7 @@ final class Projects extends Controller
 				i.UF_CRM_35_ADDRESS_FULL AS ADDRESS_FULL,
 				i.UF_CRM_35_ADDRESS_LATITUDE AS LAT,
 				i.UF_CRM_35_ADDRESS_LONGITUDE AS LON,
+				i.UF_CRM_35_ADRESS_MAP AS MAP_VALUE,
 				i.UF_CRM_35_OBJECT_TYPE AS TYPE_ID,
 				i.STAGE_ID AS STAGE_ID,
 				i.ASSIGNED_BY_ID AS OBJECT_ASSIGNED,
@@ -314,6 +315,23 @@ final class Projects extends Controller
 			$lat = (float)$row['LAT'];
 			$lon = (float)$row['LON'];
 
+			if (($lat === 0.0 || $lon === 0.0) && (string)($row['MAP_VALUE'] ?? '') !== '')
+			{
+				$mapParts = explode('|', (string)$row['MAP_VALUE']);
+				$coords = array_map('trim', explode(';', (string)($mapParts[1] ?? '')));
+
+				if (count($coords) === 2 && is_numeric($coords[0]) && is_numeric($coords[1]))
+				{
+					$lat = (float)$coords[0];
+					$lon = (float)$coords[1];
+
+					if (trim((string)$row['ADDRESS_FULL']) === '' && trim((string)($mapParts[0] ?? '')) !== '')
+					{
+						$row['ADDRESS_FULL'] = trim((string)$mapParts[0]);
+					}
+				}
+			}
+
 			if ($lat === 0.0 || $lon === 0.0)
 			{
 				continue;
@@ -351,7 +369,6 @@ final class Projects extends Controller
 				continue;
 			}
 
-			// Ответственный: сначала проекта, затем объекта.
 			$assignedId = (int)$row['PROJECT_ASSIGNED'];
 			if ($assignedId <= 0)
 			{
@@ -448,19 +465,16 @@ final class Projects extends Controller
 		bool $requirePoint = true
 	): ?string
 	{
+		$hasCoordinates = "("
+			. "i.UF_CRM_35_ADDRESS_LATITUDE IS NOT NULL AND i.UF_CRM_35_ADDRESS_LATITUDE <> '' AND i.UF_CRM_35_ADDRESS_LATITUDE <> '0'"
+			. " AND i.UF_CRM_35_ADDRESS_LONGITUDE IS NOT NULL AND i.UF_CRM_35_ADDRESS_LONGITUDE <> '' AND i.UF_CRM_35_ADDRESS_LONGITUDE <> '0'"
+			. ")";
+
+		$hasMapValue = "(i.UF_CRM_35_ADRESS_MAP IS NOT NULL AND i.UF_CRM_35_ADRESS_MAP <> '')";
+
 		$conditions = $requirePoint
-			? [
-				'i.UF_CRM_35_ADDRESS_LATITUDE <> \'\'',
-				'i.UF_CRM_35_ADDRESS_LATITUDE <> \'0\'',
-				'i.UF_CRM_35_ADDRESS_LONGITUDE <> \'\'',
-				'i.UF_CRM_35_ADDRESS_LONGITUDE <> \'0\'',
-			]
-			: [
-				"(i.UF_CRM_35_ADDRESS_LATITUDE IS NULL OR i.UF_CRM_35_ADDRESS_LATITUDE = ''"
-				. " OR i.UF_CRM_35_ADDRESS_LATITUDE = '0'"
-				. " OR i.UF_CRM_35_ADDRESS_LONGITUDE IS NULL OR i.UF_CRM_35_ADDRESS_LONGITUDE = ''"
-				. " OR i.UF_CRM_35_ADDRESS_LONGITUDE = '0')",
-			];
+			? ["(" . $hasCoordinates . " OR " . $hasMapValue . ")"]
+			: ["NOT " . $hasCoordinates . " AND NOT " . $hasMapValue];
 
 		$id = (int)($filter['id'] ?? 0);
 		if ($id > 0)
@@ -738,6 +752,44 @@ final class Projects extends Controller
 	 *     proposalsTotal: int
 	 * }
 	 */
+	/**
+	 * Имя поля «Объекты» в проектных запросах (CRM_89), если оно есть на портале.
+	 */
+	private function resolveRequestsObjectField(): ?string
+	{
+		try
+		{
+			$connection = Application::getConnection();
+
+			$rows = $connection->query("
+				SELECT FIELD_NAME
+				FROM b_user_field
+				WHERE ENTITY_ID = 'CRM_89'
+				  AND USER_TYPE_ID IN ('crm', 'crm_child')
+				  AND SETTINGS LIKE '%DYNAMIC_164%'
+				ORDER BY ID
+				LIMIT 1
+			")->fetchAll();
+
+			$fieldName = (string)($rows[0]['FIELD_NAME'] ?? '');
+
+			if ($fieldName === '' || !preg_match('/^UF_[A-Z0-9_]+$/', $fieldName))
+			{
+				return null;
+			}
+
+			$columns = $connection->query(
+				"SHOW COLUMNS FROM b_crm_dynamic_items_1204 LIKE '" . $fieldName . "'"
+			)->fetchAll();
+
+			return $columns === [] ? null : $fieldName;
+		}
+		catch (\Throwable $e)
+		{
+			return null;
+		}
+	}
+
 	private function getObjectContext(int $objectId, int $projectId): array
 	{
 		$empty = [
@@ -797,18 +849,30 @@ final class Projects extends Controller
 			}
 		}
 
-		$rows = $connection->query("
-			SELECT ID
-			FROM b_crm_dynamic_items_1204
-			WHERE UF_CRM_89_1795696628 LIKE '%Ta4_" . $objectId . "\"%'
-		")->fetchAll();
+		$requestsObjectField = $this->resolveRequestsObjectField();
 
-		foreach ($rows as $row)
+		if ($requestsObjectField !== null)
 		{
-			$requestIds[(int)$row['ID']] = true;
+			try
+			{
+				$rows = $connection->query("
+					SELECT ID
+					FROM b_crm_dynamic_items_1204
+					WHERE " . $requestsObjectField . " LIKE '%Ta4_" . $objectId . "\"%'
+				")->fetchAll();
+
+				foreach ($rows as $row)
+				{
+					$requestIds[(int)$row['ID']] = true;
+				}
+			}
+			catch (\Throwable $e)
+			{
+				AddMessage2Log('fg:proekty.map requests field: ' . $e->getMessage());
+			}
 		}
 
-		// Предложения этих запросов (даже если проект не привязан напрямую)
+		// Предложения этих запросов
 		if ($requestIds !== [])
 		{
 			$rows = $connection->query("
