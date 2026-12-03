@@ -4,9 +4,12 @@
  * «Карта объектов» в разделе «Проекты» (/page/proekty/karta_obektov/).
  *
  * Страница сама регистрирует вкладку в верхнем меню раздела «Проекты»:
- * при первом заходе любого посетителя добавляет строку в b_intranet_custom_section_page
- * и сбрасывает кэши (репозиторий секций + левое меню), чтобы вкладка появилась сразу.
  */
+
+require_once $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/include/prolog_before.php';
+
+/** @global CMain $APPLICATION */
+$APPLICATION->SetTitle('Карта объектов');
 
 (static function (): void {
 	if (!\Bitrix\Main\Loader::includeModule('intranet') || !\Bitrix\Main\Loader::includeModule('crm'))
@@ -49,9 +52,6 @@
 })();
 
 require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/header.php';
-
-/** @global CMain $APPLICATION */
-$APPLICATION->SetTitle('Карта объектов');
 
 $APPLICATION->IncludeComponent('fg:proekty.map', '', []);
 

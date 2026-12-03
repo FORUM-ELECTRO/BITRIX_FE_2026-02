@@ -365,6 +365,51 @@ final class ChildItemService
 	 * @param string $fieldName имя поля
 	 * @param array<int, string> $values выбранные значения
 	 */
+	/**
+	 * Досоздаём недостающие связи по значению поля, не удаляя существующие.
+	 */
+	public function ensureRelations(int $ownerTypeId, int $ownerId, int $childTypeId, array $values): bool
+	{
+		if ($ownerTypeId <= 0 || $ownerId <= 0 || $childTypeId <= 0 || $values === [] || !Loader::includeModule('crm'))
+		{
+			return false;
+		}
+
+		$connection = \Bitrix\Main\Application::getConnection();
+		$helper = $connection->getSqlHelper();
+
+		$existing = [];
+		foreach ($connection->query(
+			"SELECT DST_ENTITY_ID FROM b_crm_entity_relation
+			 WHERE SRC_ENTITY_TYPE_ID = " . $ownerTypeId . "
+			   AND SRC_ENTITY_ID = " . $ownerId . "
+			   AND DST_ENTITY_TYPE_ID = " . $childTypeId
+		) as $row)
+		{
+			$existing[(int)$row['DST_ENTITY_ID']] = true;
+		}
+
+		foreach ($values as $value)
+		{
+			$childId = (int)substr((string)$value, strrpos((string)$value, '_') + 1);
+
+			if ($childId <= 0 || isset($existing[$childId]))
+			{
+				continue;
+			}
+
+			$connection->queryExecute(
+				"INSERT INTO b_crm_entity_relation
+					(SRC_ENTITY_TYPE_ID, SRC_ENTITY_ID, DST_ENTITY_TYPE_ID, DST_ENTITY_ID, RELATION_TYPE, CREATED_TIME)
+				 VALUES (" . $ownerTypeId . ", " . $ownerId . ", " . $childTypeId . ", " . $childId . ", 'BINDING', " . $helper->getCurrentDateTimeFunction() . ")"
+			);
+
+			$existing[$childId] = true;
+		}
+
+		return true;
+	}
+
 	public function saveValue(int $entityTypeId, int $entityId, string $fieldName, array $values): bool
 	{
 		if ($entityTypeId <= 0 || $entityId <= 0 || $fieldName === '' || !Loader::includeModule('crm'))
