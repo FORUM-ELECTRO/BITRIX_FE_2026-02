@@ -15,10 +15,15 @@ $additionalParameters = array_merge(
 	(array)($arResult['additionalParameters'] ?? []),
 	[
 		'NAME' => $arResult['fieldName'] ?? ($arResult['userField']['FIELD_NAME'] ?? ''),
-		'VALUE' => $arResult['value'] ?? [],
 		'MULTIPLE' => $arResult['userField']['MULTIPLE'] ?? 'N',
 	]
 );
+
+// Пустой VALUE не должен перекрывать значение поля из ядра
+if (!empty($arResult['value']))
+{
+	$additionalParameters['VALUE'] = $arResult['value'];
+}
 
 print \Fg\UserField\ElementTypeCrmChild\ElementTypeCrmChild::renderView(
 	(array)$arResult['userField'],

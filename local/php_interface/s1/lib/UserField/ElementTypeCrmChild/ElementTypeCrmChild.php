@@ -689,7 +689,24 @@ final class ElementTypeCrmChild extends ElementType
 			}
 		}
 
-		$values = self::normalizeValues($additionalParameters['VALUE'] ?? ($userField['VALUE'] ?? ''));
+		$rawValue = $additionalParameters['VALUE'] ?? null;
+		if ($rawValue === null || $rawValue === [] || $rawValue === '')
+		{
+			$rawValue = $userField['VALUE'] ?? '';
+		}
+		$values = self::normalizeValues($rawValue);
+
+		if ($values === [] && $ownerId > 0 && !empty($userField['ENTITY_ID']) && !empty($userField['FIELD_NAME']))
+		{
+			$stored = $GLOBALS['USER_FIELD_MANAGER']->GetUserFields(
+				(string)$userField['ENTITY_ID'],
+				$ownerId,
+				LANGUAGE_ID
+			);
+			$raw = $stored[(string)$userField['FIELD_NAME']]['VALUE'] ?? '';
+			$values = self::normalizeValues($raw);
+		}
+
 		$items = [];
 		foreach ($values as $value)
 		{
