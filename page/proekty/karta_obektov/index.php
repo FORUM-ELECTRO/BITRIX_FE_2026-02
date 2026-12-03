@@ -3,51 +3,49 @@
 /**
  * «Карта объектов» в разделе «Проекты» (/page/proekty/karta_obektov/).
  *
- * Страница сама регистрирует вкладку в верхнем меню раздела цифрового рабочего места «Проекты» при первом заходе администратора
+ * Страница сама регистрирует вкладку в верхнем меню раздела «Проекты»:
+ * при первом заходе любого посетителя добавляет строку в b_intranet_custom_section_page
+ * и сбрасывает кэши (репозиторий секций + левое меню), чтобы вкладка появилась сразу.
  */
+
 (static function (): void {
-	global $USER;
-
-	if (!is_object($USER) || !$USER->IsAdmin())
-	{
-		return;
-	}
-
 	if (!\Bitrix\Main\Loader::includeModule('intranet') || !\Bitrix\Main\Loader::includeModule('crm'))
 	{
 		return;
 	}
 
-	$connection = \Bitrix\Main\Application::getConnection();
+	$pageTable = \Bitrix\Intranet\CustomSection\Entity\CustomSectionPageTable::class;
 
-	$exists = $connection->query("
-		SELECT ID
-		FROM b_intranet_custom_section_page
-		WHERE CODE = 'karta_obektov' AND CUSTOM_SECTION_ID = 21
-		LIMIT 1
-	")->fetch();
+	$exists = $pageTable::getList([
+		'filter' => ['=CODE' => 'karta_obektov', '=CUSTOM_SECTION_ID' => 21],
+		'select' => ['ID'],
+		'limit' => 1,
+	])->fetch();
 
 	if ($exists)
 	{
 		return;
 	}
 
-	$connection->queryExecute("
-		INSERT INTO b_intranet_custom_section_page (CUSTOM_SECTION_ID, CODE, TITLE, SORT, MODULE_ID, SETTINGS)
-		SELECT 21, 'karta_obektov', 'Карта объектов', 110, 'crm', 'activity~proekty'
-		FROM DUAL
-		WHERE NOT EXISTS (
-			SELECT 1
-			FROM b_intranet_custom_section_page
-			WHERE CODE = 'karta_obektov' AND CUSTOM_SECTION_ID = 21
-		)
-	");
+	$result = $pageTable::add([
+		'CUSTOM_SECTION_ID' => 21,
+		'CODE' => 'karta_obektov',
+		'TITLE' => 'Карта объектов',
+		'SORT' => 110,
+		'MODULE_ID' => 'crm',
+		'SETTINGS' => 'activity~proekty',
+	]);
 
-	if ($connection->getAffectedRowsCount() > 0)
+	if (!$result->isSuccess())
 	{
-		$manager = \Bitrix\Main\DI\ServiceLocator::getInstance()->get('intranet.customSection.manager');
-		$manager->clearLeftMenuCache();
+		AddMessage2Log('karta_obektov: ' . implode('; ', $result->getErrorMessages()));
+
+		return;
 	}
+
+	$locator = \Bitrix\Main\DI\ServiceLocator::getInstance();
+	$locator->get('intranet.customSection.repository')->clearCache();
+	$locator->get('intranet.customSection.manager')->clearLeftMenuCache();
 })();
 
 require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/header.php';
