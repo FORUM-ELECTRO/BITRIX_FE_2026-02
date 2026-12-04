@@ -30,9 +30,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
-/local/php_interface/dbconn.php
-/local/php_interface/dbconn_local.php
-/bitrix/php_interface/dbconn.php
 *.config.local.php
 urlrewrite.php
 **/config.php
@@ -83,8 +80,6 @@ idealog.txt
 /node_modules/
 
 # Сторонние модули и доработки
-/local/php_interface/s1/override.php
-/local/php_interface/s1/classes/
 test-vibe/
 /local/components/bestrank
 /local/components/bq
