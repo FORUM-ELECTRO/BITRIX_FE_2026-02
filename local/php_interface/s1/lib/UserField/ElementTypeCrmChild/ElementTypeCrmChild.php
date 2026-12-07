@@ -103,6 +103,11 @@ final class ElementTypeCrmChild extends ElementType
 
 		$items = self::resolveDisplayItems($userField, $additionalParameters, $entityTypeId);
 
+		// Удалять значения можно только у ещё не сохранённой карточки:
+		// у сохранённой связи убираются через штатную вкладку «Объекты».
+		$entityValueId = (int)($additionalParameters['ENTITY_VALUE_ID'] ?? ($userField['ENTITY_VALUE_ID'] ?? 0));
+		$canRemove = ($entityValueId <= 0);
+
 		$config = [
 			'entityTypeId' => $entityTypeId,
 			'parentTypeId' => $parentTypeId,
@@ -110,9 +115,12 @@ final class ElementTypeCrmChild extends ElementType
 			'multiple' => $multiple,
 			'fieldName' => $name,
 			'createUrl' => self::resolveCreateUrl($entityTypeId),
+			'canRemove' => $canRemove,
 			'items' => $items,
 		];
 
+		\Bitrix\Main\Page\Asset::getInstance()->addCss('/bitrix/js/crm/css/crm.css');
+		\Bitrix\Main\Page\Asset::getInstance()->addCss('/bitrix/components/bitrix/ui.tile.selector/templates/.default/style.css');
 		\Bitrix\Main\UI\Extension::load('fg.elementtypecrmchild');
 
 		$html = '<div class="fg-crmchild" id="' . htmlspecialcharsbx($controlId) . '"'
@@ -120,11 +128,17 @@ final class ElementTypeCrmChild extends ElementType
 			. ' data-config="' . htmlspecialcharsbx(Json::encode($config)) . '">';
 
 		$html .= '<div class="fg-crmchild__values' . ($items === [] ? ' fg-crmchild__values--empty' : '') . '" data-role="control">'
-			. self::buildValuesHtml($items) . '</div>';
+			. self::buildValuesHtml($items, $canRemove, false) . '</div>';
 		$html .= '<div class="fg-crmchild__inputs" data-role="inputs">'
 			. self::buildInputsHtml($name, $items, $multiple) . '</div>';
-		// Кнопка создать в стиле штатных полей B24
-		$html .= '<span class="fg-crmchild__create" data-role="create">+ создать</span>';
+		// Кнопка выбора в штатной обёртке ui.tile.selector (рамка как у штатного поля)
+		$html .= '<span class="ui-tile-selector-selector-wrap fg-crmchild__picker">'
+			. '<span class="ui-tile-selector-selector">'
+			. '<span class="ui-tile-selector-select-container" data-role="select">'
+			. '<span class="ui-tile-selector-select">Выбрать</span>'
+			. '</span>'
+			. '</span>'
+			. '</span>';
 		$html .= '</div>';
 
 		// Версия по mtime, иначе браузер держит старый script.js из кэша
@@ -197,7 +211,7 @@ final class ElementTypeCrmChild extends ElementType
 		$controlId = 'crmchild_view_' . substr(md5((string)($userField['FIELD_NAME'] ?? '') . '|' . $entityTypeId), 0, 10);
 
 		$html = '<span class="fg-crmchild__values fg-crmchild__values--view" id="' . htmlspecialcharsbx($controlId) . '" data-role="control">'
-			. self::buildValuesHtml($items, false)
+			. self::buildValuesHtml($items, false, true)
 			. '</span>';
 
 		\Bitrix\Main\UI\Extension::load('fg.elementtypecrmchild');
@@ -231,14 +245,14 @@ final class ElementTypeCrmChild extends ElementType
 	 * @param array<string, mixed> $info данные элемента
 	 * @param bool $small компактный размер плитки
 	 */
-	public static function buildTileHtml(array $info, bool $small = true): string
+	public static function buildTileHtml(array $info, bool $small = true, bool $linkable = true): string
 	{
 		$latitude = (string)($info['latitude'] ?? '');
 		$longitude = (string)($info['longitude'] ?? '');
 		$mapUrl = self::tileUrl($latitude, $longitude);
 		$hasMap = ($mapUrl !== '');
 
-		$itemUrl = (string)($info['url'] ?? '');
+		$itemUrl = $linkable ? (string)($info['url'] ?? '') : '';
 		$avatarTag = $itemUrl !== '' ? 'a' : 'span';
 		$avatarAttrs = $itemUrl !== ''
 			? ' href="' . htmlspecialcharsbx($itemUrl) . '" target="_blank" rel="noopener"'
@@ -404,7 +418,7 @@ final class ElementTypeCrmChild extends ElementType
 	 * @param array<int, array<string, mixed>> $items данные элементов
 	 * @param bool $withRemove выводить кнопку удаления
 	 */
-	private static function buildValuesHtml(array $items, bool $withRemove = false): string
+	private static function buildValuesHtml(array $items, bool $withRemove = false, bool $linkable = true): string
 	{
 		if ($items === [])
 		{
@@ -414,7 +428,12 @@ final class ElementTypeCrmChild extends ElementType
 		$html = '';
 		foreach ($items as $item)
 		{
-			$html .= '<span class="fg-crmchild__value">' . self::buildTileHtml($item, true) . '</span>';
+			$html .= '<span class="fg-crmchild__value">' . self::buildTileHtml($item, true, $linkable);
+			if ($withRemove)
+			{
+				$html .= '<span class="fg-crmchild__remove" title="Убрать" role="button" tabindex="0"></span>';
+			}
+			$html .= '</span>';
 		}
 
 		return $html;

@@ -28,7 +28,9 @@ final class ChildItemService
 		int $childTypeId,
 		int $parentTypeId,
 		int $currentTypeId,
-		int $currentId
+		int $currentId,
+		string $query = '',
+		array $parentIds = []
 	): array
 	{
 		if (
@@ -49,25 +51,46 @@ final class ChildItemService
 				return ['items' => [], 'parentIds' => []];
 			}
 
-			// Фильтр только по родителю, без родителя показывать нечего
-			if ($currentId <= 0)
+			$addressField = $this->resolveAddressFieldName($childFactory);
+
+			$resolvedParentIds = [];
+			if ($currentId > 0)
+			{
+				$resolvedParentIds = $this->resolveParentIds($parentTypeId, $currentTypeId, $currentId);
+			}
+
+			if ($resolvedParentIds === [])
+			{
+				$resolvedParentIds = array_values(array_unique(array_filter(
+					array_map('intval', $parentIds),
+					static fn(int $id): bool => $id > 0
+				)));
+			}
+
+			if ($resolvedParentIds === [])
 			{
 				return ['items' => [], 'parentIds' => []];
 			}
 
-			$parentIds = $this->resolveParentIds($parentTypeId, $currentTypeId, $currentId);
-			if ($parentIds === [])
-			{
-				return ['items' => [], 'parentIds' => []];
-			}
-
-			$childIds = $this->resolveChildIds($parentTypeId, $parentIds, $childTypeId);
+			$childIds = $this->resolveChildIds($parentTypeId, $resolvedParentIds, $childTypeId);
 			if ($childIds === [])
 			{
-				return ['items' => [], 'parentIds' => $parentIds];
+				return ['items' => [], 'parentIds' => $resolvedParentIds];
 			}
 
-			$addressField = $this->resolveAddressFieldName($childFactory);
+			$filter = ['@ID' => $childIds];
+
+			$query = trim($query);
+			if ($query !== '')
+			{
+				// Поиск отдельной вложенной группой по OR
+				$search = ['LOGIC' => 'OR', '%TITLE' => $query];
+				if ($addressField !== null)
+				{
+					$search['%' . $addressField] = $query;
+				}
+				$filter[] = $search;
+			}
 
 			$select = ['ID', 'TITLE'];
 			if ($addressField !== null)
@@ -81,8 +104,8 @@ final class ChildItemService
 
 			$collection = $childFactory->getItems([
 				'select' => $select,
-				'filter' => ['@ID' => $childIds],
-				'order' => ['ID' => 'ASC'],
+				'filter' => $filter,
+				'order' => ['ID' => 'DESC'],
 				'limit' => self::MAX_ITEMS,
 			]);
 
@@ -122,7 +145,7 @@ final class ChildItemService
 				];
 			}
 
-			return ['items' => $items, 'parentIds' => $parentIds];
+			return ['items' => $items, 'parentIds' => $resolvedParentIds];
 		}
 		catch (\Throwable $e)
 		{

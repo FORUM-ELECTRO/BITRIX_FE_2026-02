@@ -130,9 +130,30 @@
 }
 
 .fg-crmchild-popup {
-	max-height: 380px;
+	max-height: none;
+	overflow: visible;
+	padding: 4px 0 0;
+}
+
+.fg-crmchild-popup__search {
+	box-sizing: border-box;
+	width: calc(100% - 20px);
+	margin: 4px 10px 8px;
+	padding: 8px 10px;
+	border: 1px solid #d5d9dc;
+	border-radius: 6px;
+	font: inherit;
+	font-size: 14px;
+	outline: none;
+}
+
+.fg-crmchild-popup__search:focus {
+	border-color: #2fc7f7;
+}
+
+.fg-crmchild-popup__list {
+	max-height: 340px;
 	overflow-y: auto;
-	padding: 4px 0;
 }
 
 .fg-crmchild-popup__row {
@@ -822,6 +843,92 @@
 .fg-crmchild .fg-crmchild__values,
 .fg-crmchild .fg-crmchild__create {
 	margin-right: 6px;
+}
+
+a.fg-crmchild-tile__title {
+	color: #2067b0;
+	text-decoration: none;
+}
+
+a.fg-crmchild-tile__title:hover {
+	text-decoration: underline;
+}
+
+
+/* Футер попапа: создание, если элемента нет в списке */
+.fg-crmchild-popup__footer {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 6px;
+	padding: 10px;
+	border-top: 1px solid #eef0f2;
+}
+
+.fg-crmchild-popup__create {
+	align-self: flex-start;
+	padding: 7px 12px;
+	border: 1px dashed #b8c0c8;
+	border-radius: 6px;
+	background: #fff;
+	color: #2067b0;
+	font: inherit;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.fg-crmchild-popup__create:hover {
+	border-color: #2067b0;
+	background: #f5f9ff;
+}
+
+.fg-crmchild-popup__hint {
+	color: #a0a8b1;
+	font-size: 12px;
+}
+
+/* Кнопка удаления значения в режиме редактирования */
+.fg-crmchild__remove {
+	position: relative;
+	flex: 0 0 auto;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	opacity: .55;
+	cursor: pointer;
+	transition: opacity .12s ease, background-color .12s ease;
+}
+
+.fg-crmchild__value:hover .fg-crmchild__remove {
+	opacity: 1;
+}
+
+.fg-crmchild__remove:before,
+.fg-crmchild__remove:after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 10px;
+	height: 1.5px;
+	border-radius: 1px;
+	background: #828b95;
+}
+
+.fg-crmchild__remove:before {
+	transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.fg-crmchild__remove:after {
+	transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.fg-crmchild__remove:hover {
+	background: #eef0f2;
+}
+
+.fg-crmchild-tile__title {
+	color: #333;
 }
 
 a.fg-crmchild-tile__title {
