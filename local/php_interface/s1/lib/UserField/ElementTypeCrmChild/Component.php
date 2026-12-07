@@ -63,14 +63,18 @@ class FgCrmChildFieldComponent extends BaseUfComponent implements Controllerable
 		int $entityTypeId,
 		int $parentTypeId,
 		int $currentEntityTypeId = 0,
-		int $currentEntityId = 0
+		int $currentEntityId = 0,
+		string $query = '',
+		array $parentIds = []
 	): array
 	{
 		return (new ChildItemService())->getList(
 			$entityTypeId,
 			$parentTypeId,
 			$currentEntityTypeId,
-			$currentEntityId
+			$currentEntityId,
+			$query,
+			$parentIds
 		);
 	}
 

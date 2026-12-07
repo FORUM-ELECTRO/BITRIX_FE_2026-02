@@ -59,6 +59,8 @@
 			values: (cfg.items || []).slice(),
 			loading: false,
 			popup: null,
+			query: '',
+			noParent: false,
 			parentIds: [],
 			saveSequence: 0
 		};
@@ -397,25 +399,26 @@
 		 *
 		 * @param {Object} item данные элемента
 		 */
-		var buildTile = function (item) {
+		var buildTile = function (item, linkable) {
 			var tile = BX.create('span', { props: { className: 'fg-crmchild-tile' } });
+			var itemUrl = (linkable === false) ? '' : (item.url || '');
 
 			var url = tileUrl(item.latitude, item.longitude);
 			var avatarClass = 'fg-crmchild-tile__avatar' + (url ? '' : ' fg-crmchild-tile__avatar--empty');
 			var avatar;
 
-			if (item.url) {
+			if (itemUrl) {
 				avatar = BX.create('a', {
 					props: { className: avatarClass },
-					attrs: { href: item.url, target: '_blank', rel: 'noopener' }
+					attrs: { href: itemUrl, target: '_blank', rel: 'noopener' }
 				});
 				BX.bind(avatar, 'click', function (event) {
 					event.preventDefault();
 					event.stopPropagation();
 					if (window.BX && BX.SidePanel && BX.SidePanel.Instance) {
-						BX.SidePanel.Instance.open(item.url);
+						BX.SidePanel.Instance.open(itemUrl);
 					} else {
-						window.open(item.url, '_blank');
+						window.open(itemUrl, '_blank');
 					}
 				});
 			} else {
@@ -428,19 +431,19 @@
 			tile.appendChild(avatar);
 
 			var body = BX.create('span', { props: { className: 'fg-crmchild-tile__body' } });
-			if (item.url) {
+			if (itemUrl) {
 				var titleLink = BX.create('a', {
 					props: { className: 'fg-crmchild-tile__title' },
-					attrs: { href: item.url, target: '_blank', rel: 'noopener' },
+					attrs: { href: itemUrl, target: '_blank', rel: 'noopener' },
 					text: item.title || ''
 				});
 				BX.bind(titleLink, 'click', function (event) {
 					event.preventDefault();
 					event.stopPropagation();
 					if (window.BX && BX.SidePanel && BX.SidePanel.Instance) {
-						BX.SidePanel.Instance.open(item.url);
+						BX.SidePanel.Instance.open(itemUrl);
 					} else {
-						window.open(item.url, '_blank');
+						window.open(itemUrl, '_blank');
 					}
 				});
 				body.appendChild(titleLink);
@@ -608,7 +611,23 @@
 			for (var i = 0; i < state.values.length; i++) {
 				(function (item) {
 					var row = BX.create('span', { props: { className: 'fg-crmchild__value' } });
-					row.appendChild(buildTile(item));
+					row.appendChild(buildTile(item, false));
+
+					if (cfg.canRemove) {
+						var remove = BX.create('span', {
+							props: { className: 'fg-crmchild__remove' },
+							attrs: { title: 'Убрать', role: 'button', tabindex: '0' }
+						});
+						BX.bind(remove, 'click', function (event) {
+							if (event) {
+								event.preventDefault();
+								event.stopPropagation();
+							}
+							removeValue(item.value);
+						});
+						row.appendChild(remove);
+					}
+
 					control.appendChild(row);
 				})(state.values[i]);
 			}
@@ -671,24 +690,71 @@
 
 			var content = BX.create('div', { props: { className: 'fg-crmchild-popup' } });
 
-			if (!state.items || state.items.length === 0) {
-				content.appendChild(BX.create('div', {
-					props: { className: 'fg-crmchild-popup__empty' },
-					text: 'Нет доступных объектов'
-				}));
-			} else {
+			var search = BX.create('input', {
+				props: { className: 'fg-crmchild-popup__search', type: 'text' },
+				attrs: { placeholder: 'Поиск по названию или адресу' }
+			});
+			search.value = state.query || '';
+			content.appendChild(search);
+
+			var list = BX.create('div', { props: { className: 'fg-crmchild-popup__list' } });
+			content.appendChild(list);
+
+			var renderRows = function () {
+				list.innerHTML = '';
+
+				if (!state.items || state.items.length === 0) {
+					list.appendChild(BX.create('div', {
+						props: { className: 'fg-crmchild-popup__empty' },
+						text: state.query ? 'Ничего не найдено' : 'Нет доступных объектов'
+					}));
+
+					return;
+				}
+
 				for (var i = 0; i < state.items.length; i++) {
 					(function (item) {
 						var row = BX.create('div', { props: { className: 'fg-crmchild-popup__row' } });
-						row.appendChild(buildTile(item));
+						row.appendChild(buildTile(item, false));
 						BX.bind(row, 'click', function () {
 							addValue(toValueItem(item));
 							closePopup();
 						});
-						content.appendChild(row);
+						list.appendChild(row);
 					})(state.items[i]);
 				}
-			}
+			};
+
+			renderRows();
+
+			var footer = BX.create('div', { props: { className: 'fg-crmchild-popup__footer' } });
+			var createButton = BX.create('button', {
+				props: { className: 'fg-crmchild-popup__create', type: 'button' },
+				text: '+ Создать новый объект'
+			});
+			BX.bind(createButton, 'click', function () {
+				closePopup();
+				openCreate();
+			});
+			footer.appendChild(createButton);
+			footer.appendChild(BX.create('span', {
+				props: { className: 'fg-crmchild-popup__hint' },
+				text: 'Если нужного элемента нет в списке'
+			}));
+			content.appendChild(footer);
+
+			var searchTimer = null;
+			BX.bind(search, 'input', function () {
+				if (searchTimer) {
+					clearTimeout(searchTimer);
+				}
+				searchTimer = setTimeout(function () {
+					state.query = search.value;
+					load(function () {
+						renderRows();
+					});
+				}, 300);
+			});
 
 			var options = {
 				id: 'fg-crmchild-popup-' + Math.random().toString(36).slice(2),
@@ -711,6 +777,12 @@
 				state.popup = new BX.PopupWindow(options.id, control, options);
 			}
 			state.popup.show();
+
+			setTimeout(function () {
+				try {
+					search.focus();
+				} catch (e) {}
+			}, 50);
 		};
 
 		var loadCallbacks = [];
@@ -741,6 +813,31 @@
 			}
 
 			var ctx = getContext();
+
+			// Родитель выбранный в самой карточке
+			var parentIds = [];
+			try {
+				var cardParentId = readParentFromLink();
+				if (cardParentId <= 0) {
+					cardParentId = readParentFromVisual();
+				}
+				if (cardParentId <= 0) {
+					cardParentId = readParentFromControl();
+				}
+				if (cardParentId <= 0) {
+					cardParentId = readParentFromDom();
+				}
+				if (cardParentId <= 0) {
+					cardParentId = readParentFromModel();
+				}
+				if (cardParentId <= 0) {
+					cardParentId = readParentBroad();
+				}
+				if (cardParentId > 0) {
+					parentIds.push(cardParentId);
+				}
+			} catch (e) {}
+
 			state.loading = true;
 
 			BX.ajax.runComponentAction('fg:crm.field.element.child', 'getList', {
@@ -749,12 +846,16 @@
 					entityTypeId: cfg.entityTypeId,
 					parentTypeId: cfg.parentTypeId,
 					currentEntityTypeId: ctx.typeId,
-					currentEntityId: ctx.id
+					currentEntityId: ctx.id,
+					query: state.query || '',
+					parentIds: parentIds
 				}
 			}).then(function (response) {
 				state.loading = false;
 				state.items = (response && response.data && response.data.items) ? response.data.items : [];
 				state.parentIds = (response && response.data && response.data.parentIds) ? response.data.parentIds : [];
+				state.noParent = (state.parentIds.length === 0);
+				updateSelectLabel();
 				flushCallbacks();
 			}).catch(function (error) {
 				state.loading = false;
@@ -876,6 +977,56 @@
 					event.preventDefault();
 				}
 				openCreate();
+			});
+		}
+
+		/**
+		 * Подпись кнопки: без родителя предлагаем сразу создать элемент.
+		 */
+		var updateSelectLabel = function () {
+			var label = root.querySelector('[data-role="select"] .ui-tile-selector-select');
+			if (!label) {
+				label = root.querySelector('[data-role="select"]');
+			}
+			if (!label) {
+				return;
+			}
+			label.textContent = state.noParent ? 'Создать объект' : 'Выбрать';
+		};
+
+		/**
+		 * Открытие выбора или создание, если родителя ещё нет.
+		 */
+		var openSelect = function () {
+			if (state.noParent) {
+				openCreate();
+				return;
+			}
+			load(function () {
+				openPopup();
+			});
+		};
+
+		var selectLink = root.querySelector('[data-role="select"]');
+		if (selectLink) {
+			BX.bind(selectLink, 'click', function (event) {
+				if (event) {
+					event.preventDefault();
+					event.stopPropagation();
+				}
+				openSelect();
+			});
+		}
+
+		// Клик по полю открывает выбор уже существующих элементов с учётом родителя
+		if (control)
+		{
+			BX.bind(control, 'click', function (event) {
+				if (event) {
+					event.preventDefault();
+					event.stopPropagation();
+				}
+				openSelect();
 			});
 		}
 
