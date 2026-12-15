@@ -310,8 +310,9 @@ final class Renderer
         $css .= '#menu-items-block #bx_left_menu_fgz_personal{background-color:rgba(100,180,255,0.10);border-radius:6px;}';
         $css .= '#menu-items-block #bx_left_menu_fgz_personal:hover{background-color:rgba(100,180,255,0.16);}';
         $css .= '#menu-items-block #bx_left_menu_fgz_personal.menu-item-active{background-color:rgba(100,180,255,0.20);}';
-        // Анти-FOUC: меню скрыто, но CSS-анимация покажет его через 1.5с, даже если JS не выполнится
-        $css .= '#menu-items-block .menu-items-body-inner{visibility:hidden;animation:fgzPatReveal 0s linear 1500ms forwards;}';
+        // Анти-FOUC: меню скрыто до первой перестройки. Анимация — только страховка
+        // на случай, если JS вообще не выполнится; её отсчёт начинается с появления меню.
+        $css .= '#menu-items-block .menu-items-body-inner{visibility:hidden;animation:fgzPatReveal 0s linear 15000ms forwards;}';
         $css .= '#menu-items-block.fgz-ready .menu-items-body-inner{visibility:visible;animation:none;}';
         $css .= '@keyframes fgzPatReveal{to{visibility:visible;}}';
         // Насыщенные цвета шильдиков (вместо мягких ui-label-*)
@@ -368,7 +369,7 @@ final class Renderer
         );
 
         $APPLICATION->AddHeadString(
-            '<script data-fg-menuz="client">' . self::clientJs() . '</script>',
+            '<script data-fg-menuz="client" data-skip-moving="true">' . self::clientJs() . '</script>',
             true
         );
     }
@@ -985,8 +986,18 @@ JS;
             return;
         }
         try {
+            // Меню могло быть перестроено ещё до инициализации штатного контроллера:
+            // в этом случае он уже зарегистрировал готовую разметку сам.
+            var id = header.getAttribute('data-id') || header.getAttribute('data-fgz-id') || '';
+            if (id && ic.items && typeof ic.items.has === 'function' && ic.items.has(id)) {
+                header.__fgzReg = 1;
+                header.classList.remove('fgz-fallback');
+                watchCollapse(header);
+                return;
+            }
             ic.registerItem(header);
             header.__fgzReg = 1;
+            header.classList.remove('fgz-fallback');
             watchCollapse(header);
         } catch (e) {
             header.classList.add('fgz-fallback');
@@ -2009,25 +2020,144 @@ JS;
         apply();
     }
 
-    var tries = 0;
     /**
-     * Ждёт появления контейнера меню, затем стартует через BX.ready.
+     * Проверяет, создан ли штатный контроллер левого меню Bitrix24.
+     *
+     * @return {boolean}
+     */
+    function isControllerReady() {
+        return !!(window.BX && BX.Intranet && BX.Intranet.LeftMenu);
+    }
+
+    /**
+     * Проверяет, загружены ли UI-расширения, нужные для отрисовки пунктов модуля.
+     *
+     * @return {boolean}
+     */
+    function isUiReady() {
+        return !!(window.BX && BX.UI && BX.UI.Counter && BX.UI.Label && BX.ajax);
+    }
+
+    /**
+     * Проверяет, что разметка левого меню уже полностью разобрана.
+     *
+     * @return {boolean}
+     */
+    function isMenuMarkupReady() {
+        if (!menuUl()) return false;
+        if (isControllerReady()) return true;
+        // Эти элементы шаблона left_vertical идут сразу после самого меню.
+        return !!(document.querySelector('.menu-items-stub') || document.getElementById('left-menu-preset-popup'));
+    }
+
+    /**
+     * Дополняет регистрацию пунктов после штатной инициализации меню Б24.
+     *
+     * Применяется, когда модуль успел перестроить меню до создания BX.Intranet.LeftMenu:
+     * штатный контроллер регистрирует уже готовую разметку сам, здесь мы
+     * синхронизируем разделы и повторно отключаем drag&drop.
+     *
+     * @return {void}
+     */
+    function syncNativeRegistration() {
+        var b = block();
+        if (!b) return;
+
+        var ic = null;
+        try {
+            var lm = window.BX && BX.Intranet && BX.Intranet.LeftMenu;
+            if (lm && lm.getItemsController) ic = lm.getItemsController();
+        } catch (e) {}
+        if (!ic || typeof ic.registerItem !== 'function') return;
+
+        var headers = b.querySelectorAll('li.fgz-section[data-id]');
+        for (var i = 0; i < headers.length; i++) {
+            var header = headers[i];
+            if (header.__fgzReg) continue;
+            registerNative(header);
+            bindFallback(header);
+        }
+
+        // Штатный контроллер регистрирует все li и включает им drag&drop,
+        // поэтому после его инициализации отключаем перетаскивание повторно.
+        if (window.jsDD && typeof jsDD.unregisterObject === 'function') {
+            b.querySelectorAll('li.menu-item-block, li.menu-item-group').forEach(function(li){
+                try { jsDD.unregisterObject(li); } catch (e) {}
+            });
+        }
+
+        b.querySelectorAll('li[data-fgz-counter="1"]').forEach(function(li){
+            registerCounterItem(li);
+        });
+    }
+
+    /**
+     * Ждёт инициализации штатного контроллера и синхронизирует его с меню модуля.
+     *
+     * @param {number} count Количество сделанных попыток.
+     *
+     * @return {void|number}
+     */
+    function waitForController(count) {
+        if (isControllerReady()) {
+            setTimeout(function () {
+                try { syncNativeRegistration(); }
+                catch (e) { if (window.console) console.warn('fgz native sync:', e); }
+            }, 0);
+            return;
+        }
+        if (count > 1200) return;
+        return setTimeout(function () { waitForController(count + 1); }, 50);
+    }
+
+    var tries = 0;
+    var waitAfterMenu = 0;
+    var started = false;
+
+    /**
+     * Запускает перестройку ровно один раз.
+     *
+     * @return {void}
+     */
+    function startOnce() {
+        if (started) return;
+        started = true;
+        start();
+    }
+
+    /**
+     * Ждёт появления меню и готовности нужных ему расширений.
+     *
+     * Меню перестраивается как можно раньше — до BX.ready, чтобы не показывать
+     * пользователю промежуточный штатный вариант. Если штатный контроллер ещё
+     * не создан, после его инициализации выполняется синхронизация.
      *
      * @return {void|number}
      */
     (function wait() {
         var ul = menuUl();
         if (!ul) {
-            if (++tries > 300) return;
+            if (++tries > 2000) return;
             return setTimeout(wait, 10);
         }
-        if (window.BX && BX.ready) BX.ready(start); else start();
-    })();
 
-    setTimeout(function () {
-        var b = block();
-        if (b) b.classList.add('fgz-ready');
-    }, 2500);
+        if (isControllerReady()) {
+            startOnce();
+            return;
+        }
+
+        if (isMenuMarkupReady() && isUiReady()) {
+            startOnce();
+            waitForController(0);
+            return;
+        }
+
+        if (++waitAfterMenu > 1000) {
+            if (window.BX && BX.ready) BX.ready(startOnce); else startOnce();
+            return;
+        }
+        return setTimeout(wait, 10);
+    })();
 
     // Гарантированное скрытие пунктов из CFG.hidden
     [300, 1000, 2500, 5000].forEach(function(delay){

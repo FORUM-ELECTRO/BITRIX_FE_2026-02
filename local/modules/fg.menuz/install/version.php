@@ -8,6 +8,6 @@
 
 /** @var array Версия модуля и её дата. */
 $arModuleVersion = [
-    "VERSION"      => "1.0.2",
+    "VERSION"      => "1.0.3",
     "VERSION_DATE" => "2026-12-15 00:00:00",
 ];
