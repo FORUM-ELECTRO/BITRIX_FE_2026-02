@@ -1054,18 +1054,23 @@ JS;
         }, true);
     }
 
+    var fgzCounterSeq = 0;
+
     /**
      * Создаёт узел счётчика в разметке Bitrix24 (ui-counter).
      *
-     * @param {string} counterId Код счётчика.
-     * @param {number} value     Значение счётчика.
+     * @param {string} counterId    Код счётчика.
+     * @param {number} value        Значение счётчика.
+     * @param {string} uniqueSuffix Уникальный суффикс id для этого пункта меню.
      *
      * @return {HTMLElement|null}
      */
-    function createCounterNode(counterId, value) {
+    function createCounterNode(counterId, value, uniqueSuffix) {
         value = parseInt(value, 10);
         if (isNaN(value) || value < 0) value = 0;
         var lowerId = String(counterId || '').toLowerCase();
+        var suffix = String(uniqueSuffix || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        var nodeId = 'menu-counter-' + lowerId + (suffix !== '' ? '-' + suffix : '');
 
         if (window.BX && BX.UI && BX.UI.Counter
             && BX.UI.Counter.Size && BX.UI.Counter.Size.SMALL
@@ -1078,7 +1083,7 @@ JS;
                     maxValue: 99,
                     size: BX.UI.Counter.Size.SMALL,
                     style: BX.UI.Counter.Style.FILLED_ALERT,
-                    id: 'menu-counter-' + lowerId,
+                    id: nodeId,
                     hideIfZero: true
                 });
                 var rendered = counter.render();
@@ -1088,7 +1093,7 @@ JS;
 
         // Ручная разметка на случай, если расширение счётчика ещё не загружено
         var node = document.createElement('div');
-        node.id = 'menu-counter-' + lowerId;
+        node.id = nodeId;
         node.className = 'ui-counter ui-counter__scope --air'
             + (value < 10 ? ' --one-digit' : '')
             + ' ui-counter-sm ui-counter-primary --style-filled-alert --hide-zero';
@@ -1125,7 +1130,10 @@ JS;
         var value = parseInt(raw, 10);
         if (isNaN(value) || value < 0) value = 0;
 
-        var node = createCounterNode(counterId, value);
+        // Один и тот же код счётчика может использоваться несколькими пунктами,
+        // поэтому id узла должен быть уникальным (но содержать код для Б24).
+        fgzCounterSeq += 1;
+        var node = createCounterNode(counterId, value, 'fgz' + fgzCounterSeq);
         if (!node) return;
 
         var wrap = document.createElement('span');
@@ -1134,6 +1142,8 @@ JS;
 
         var link = li.querySelector('a.menu-item-link');
         var arrow = link ? link.querySelector('.menu-item-link-arrow') : null;
+        // insertBefore работает только с прямым потомком, поэтому проверяем parentNode
+        if (arrow && arrow.parentNode !== link) arrow = null;
         if (arrow) link.insertBefore(wrap, arrow);
         else if (link) link.appendChild(wrap);
         else li.appendChild(wrap);
