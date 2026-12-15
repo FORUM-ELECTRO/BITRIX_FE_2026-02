@@ -265,7 +265,8 @@ final class Renderer
         // при наведении, активности и в свёрнутом меню.
         $css .= '#menu-items-block .fgz-icon{color:var(--ui-color-design-plain-content-icon-secondary);}';
         $css .= '#menu-items-block .fgz-icon-mask{background-color:currentColor!important;}';
-        $css .= '#menu-items-block .fgz-icon-svg svg, #menu-items-block .fgz-icon-svg svg *{fill:currentColor;stroke:currentColor;}';
+        $css .= '#menu-items-block .fgz-icon-svg svg[fill]:not([fill="none"]), #menu-items-block .fgz-icon-svg svg *[fill]:not([fill="none"]){fill:currentColor;}';
+        $css .= '#menu-items-block .fgz-icon-svg svg[stroke]:not([stroke="none"]), #menu-items-block .fgz-icon-svg svg *[stroke]:not([stroke="none"]){stroke:currentColor;}';
         $css .= '#menu-items-block .menu-item-block:hover .fgz-icon,';
         $css .= '#menu-items-block .menu-item-active .fgz-icon,';
         $css .= '#menu-items-block .menu-item-block[data-contains-active-item="Y"].menu-item-group-collapsing .fgz-icon{color:var(--ui-color-design-selection-content-icon);}';
@@ -994,6 +995,26 @@ JS;
     }
 
     /**
+     * Сохраняет состояние группы через штатное действие Б24, если контроллер меню недоступен.
+     *
+     * @param {string} id   Идентификатор раздела.
+     * @param {string} mode "expanded" или "collapsed".
+     *
+     * @return {void}
+     */
+    function persistFallbackGroupMode(id, mode) {
+        if (!id) return;
+        try {
+            if (!window.BX || !BX.ajax || typeof BX.ajax.runAction !== 'function') return;
+            var action = mode === 'expanded'
+                ? 'intranet.leftmenu.expandMenuGroup'
+                : 'intranet.leftmenu.collapseMenuGroup';
+            var request = BX.ajax.runAction(action, { data: { id: id } });
+            if (request && typeof request.catch === 'function') request.catch(function () {});
+        } catch (e) {}
+    }
+
+    /**
      * Вешает fallback-обработчик сворачивания на заголовок раздела.
      *
      * @param {HTMLElement} header Заголовок раздела.
@@ -1012,6 +1033,7 @@ JS;
             var mode = header.getAttribute('data-collapse-mode') === 'collapsed' ? 'expanded' : 'collapsed';
             header.setAttribute('data-collapse-mode', mode);
             btn.setAttribute('aria-expanded', mode === 'expanded' ? 'true' : 'false');
+            persistFallbackGroupMode(header.getAttribute('data-id'), mode);
         }, true);
     }
 
