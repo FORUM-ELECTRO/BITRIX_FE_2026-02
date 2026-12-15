@@ -199,6 +199,30 @@ final class Renderer
             }
         }
 
+        // Значения счётчиков для пунктов модуля. Нужны, чтобы отрисовать счётчик
+        // у пункта, которого нет в штатном DOM левого меню.
+        $counterValues = [];
+        $needCounterIds = [];
+        foreach ($out as $__sec) {
+            foreach ((array)($__sec["items"] ?? []) as $__it) {
+                $__cid = (string)($__it["counter"] ?? "");
+                if ($__cid !== "") $needCounterIds[$__cid] = true;
+            }
+        }
+        foreach ($rootItems as $__it) {
+            $__cid = (string)($__it["counter"] ?? "");
+            if ($__cid !== "") $needCounterIds[$__cid] = true;
+        }
+        if ($userId > 0 && $needCounterIds) {
+            $__allCounters = \CUserCounter::GetValues($userId, SITE_ID);
+            if (is_array($__allCounters)) {
+                foreach (array_keys($needCounterIds) as $__cid) {
+                    $__key = ($__cid === "live-feed") ? \CUserCounter::LIVEFEED_CODE : $__cid;
+                    $counterValues[$__cid] = max(0, (int)($__allCounters[$__key] ?? 0));
+                }
+            }
+        }
+
         $json = Json::encode(
             [
                 "sections"   => $out,
@@ -211,6 +235,7 @@ final class Renderer
                 "badges"     => $badges,
                 "selfItems"  => $selfItems,
                 "rootItems"  => $rootItems,
+                "counters"   => $counterValues,
                 "customSectionIds" => $customSectionIds,
             ],
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
@@ -297,6 +322,7 @@ final class Renderer
 
         \Bitrix\Main\UI\Extension::load([
             'ui.label',
+            'ui.counter',
             'ui.icon-set.main',
             'ui.icon-set.crm',
             'ui.icon-set.actions',
@@ -529,6 +555,7 @@ JS;
     var ROOT_OVERRIDES  = (CFG.rootOverrides && typeof CFG.rootOverrides === 'object') ? CFG.rootOverrides : {};
     var USER_ID         = CFG.userId || 0;
     var BADGES          = (CFG.badges && typeof CFG.badges === 'object') ? CFG.badges : {};
+    var COUNTERS        = (CFG.counters && typeof CFG.counters === 'object') ? CFG.counters : {};
     var SELF_ITEMS      = Array.isArray(CFG.selfItems) ? CFG.selfItems : [];
     var ROOT_ITEMS      = Array.isArray(CFG.rootItems) ? CFG.rootItems : [];
     var SLIDER_URLS = {};
@@ -1028,6 +1055,123 @@ JS;
     }
 
     /**
+     * Создаёт узел счётчика в разметке Bitrix24 (ui-counter).
+     *
+     * @param {string} counterId Код счётчика.
+     * @param {number} value     Значение счётчика.
+     *
+     * @return {HTMLElement|null}
+     */
+    function createCounterNode(counterId, value) {
+        value = parseInt(value, 10);
+        if (isNaN(value) || value < 0) value = 0;
+        var lowerId = String(counterId || '').toLowerCase();
+
+        if (window.BX && BX.UI && BX.UI.Counter
+            && BX.UI.Counter.Size && BX.UI.Counter.Size.SMALL
+            && BX.UI.Counter.Style && BX.UI.Counter.Style.FILLED_ALERT
+            && typeof BX.UI.Counter.prototype.render === 'function') {
+            try {
+                var counter = new BX.UI.Counter({
+                    useAirDesign: true,
+                    value: value,
+                    maxValue: 99,
+                    size: BX.UI.Counter.Size.SMALL,
+                    style: BX.UI.Counter.Style.FILLED_ALERT,
+                    id: 'menu-counter-' + lowerId,
+                    hideIfZero: true
+                });
+                var rendered = counter.render();
+                if (rendered) return rendered;
+            } catch (e) {}
+        }
+
+        // Ручная разметка на случай, если расширение счётчика ещё не загружено
+        var node = document.createElement('div');
+        node.id = 'menu-counter-' + lowerId;
+        node.className = 'ui-counter ui-counter__scope --air'
+            + (value < 10 ? ' --one-digit' : '')
+            + ' ui-counter-sm ui-counter-primary --style-filled-alert --hide-zero';
+        node.setAttribute('data-value', String(value));
+
+        var inner = document.createElement('div');
+        inner.className = 'ui-counter-inner';
+        var valueEl = document.createElement('span');
+        valueEl.className = 'ui-counter__value';
+        valueEl.textContent = value > 99 ? '99' : String(value);
+        var symbolEl = document.createElement('span');
+        symbolEl.className = 'ui-counter__symbol';
+        symbolEl.textContent = value > 99 ? '+' : '';
+        inner.appendChild(valueEl);
+        inner.appendChild(symbolEl);
+        node.appendChild(inner);
+        return node;
+    }
+
+    /**
+     * Добавляет счётчик пункту меню, если у него ещё нет узла .ui-counter.
+     *
+     * @param {HTMLElement} li        Пункт меню.
+     * @param {string}      counterId Код счётчика из настроек пункта.
+     *
+     * @return {void}
+     */
+    function attachCounter(li, counterId) {
+        if (!li || !counterId) return;
+        if (li.querySelector('.ui-counter')) return;
+
+        var raw = COUNTERS[counterId];
+        if (raw === undefined || raw === null) raw = 0;
+        var value = parseInt(raw, 10);
+        if (isNaN(value) || value < 0) value = 0;
+
+        var node = createCounterNode(counterId, value);
+        if (!node) return;
+
+        var wrap = document.createElement('span');
+        wrap.className = 'menu-item-index-wrap';
+        wrap.appendChild(node);
+
+        var link = li.querySelector('a.menu-item-link');
+        var arrow = link ? link.querySelector('.menu-item-link-arrow') : null;
+        if (arrow) link.insertBefore(wrap, arrow);
+        else if (link) link.appendChild(wrap);
+        else li.appendChild(wrap);
+
+        if (value > 0) li.classList.add('menu-item-with-index');
+        li.setAttribute('data-fgz-counter', '1');
+    }
+
+    /**
+     * Регистрирует пункт со счётчиком в контроллере левого меню Bitrix24,
+     * чтобы значение счётчика обновлялось по pull-событиям.
+     *
+     * @param {HTMLElement} li Пункт меню.
+     *
+     * @return {void}
+     */
+    function registerCounterItem(li) {
+        if (!li) return;
+        try {
+            var lm = window.BX && BX.Intranet && BX.Intranet.LeftMenu;
+            if (!lm || typeof lm.getItemsController !== 'function') return;
+            var controller = lm.getItemsController();
+            if (!controller || typeof controller.registerItem !== 'function' || !controller.items) return;
+
+            var id = li.getAttribute('data-id');
+            if (!id) return;
+            if (typeof controller.items.has === 'function' && controller.items.has(id)) return;
+
+            controller.registerItem(li);
+
+            // Сохраняем поведение модуля: перетаскивание внутри разделов отключено
+            if (window.jsDD && typeof jsDD.unregisterObject === 'function') {
+                try { jsDD.unregisterObject(li); } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    /**
      * Создаёт DOM-элемент кастомного пункта меню.
      *
      * @param {Object} it Пункт меню в едином формате.
@@ -1096,6 +1240,7 @@ JS;
         }
 
         li.appendChild(a);
+        if (it.counter) attachCounter(li, it.counter);
         if (spNavUrl) bindSpNav(li, it.link);
         return li;
     }
@@ -1256,6 +1401,7 @@ JS;
                             }
                             if (nit.counter) {
                                 nli.setAttribute('data-counter-id', nit.counter);
+                                attachCounter(nli, nit.counter);
                             }
                             nativeUl.appendChild(nli);
                             addPlus(nli, nit.addUrl || '');
@@ -1335,7 +1481,10 @@ JS;
                                   || li.querySelector('.menu-item-icon-box');
                             if (ic) applyIcon(ic, it.icon, it.title);
                         }
-                        if (it.counter) li.setAttribute('data-counter-id', it.counter);
+                        if (it.counter) {
+                            li.setAttribute('data-counter-id', it.counter);
+                            attachCounter(li, it.counter);
+                        }
 
                         // Шильдик из настроек админки
                         var bCfgIt = BADGES[it.id];
@@ -1532,6 +1681,10 @@ JS;
                             if (it.icon) {
                                 var ic = li.querySelector('.menu-item-icon-box > span') || li.querySelector('.menu-item-icon');
                                 if (ic) applyIcon(ic, it.icon, it.title);
+                            }
+                            if (it.counter) {
+                                li.setAttribute('data-counter-id', it.counter);
+                                attachCounter(li, it.counter);
                             }
                             // В корень возвращаем только если li не в корне и не внутри раздела
                             if (li.parentNode !== ul && !li.closest('.menu-item-group-more')) {
@@ -1822,6 +1975,16 @@ JS;
                         });
                     }, true);
                 }
+            })();
+
+            // Пункты со счётчиками регистрируем в контроллере Б24,
+            // чтобы значения обновлялись по pull-событиям без перезагрузки.
+            (function registerCounterItems(){
+                var root = menuUl();
+                if (!root) return;
+                root.querySelectorAll('li[data-fgz-counter="1"]').forEach(function(li){
+                    registerCounterItem(li);
+                });
             })();
         } finally {
             var b = block();
