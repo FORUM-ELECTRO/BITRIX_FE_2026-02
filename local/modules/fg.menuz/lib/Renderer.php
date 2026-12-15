@@ -223,6 +223,20 @@ final class Renderer
             }
         }
 
+        // Штатное состояние сворачивания разделов хранит сам Битрикс24
+        // в пользовательской настройке left_menu_groups_<SITE_ID>.
+        $groupModes = [];
+        if ($userId > 0) {
+            $__savedGroupModes = \CUserOptions::GetOption("intranet", "left_menu_groups_" . SITE_ID, [], $userId);
+            if (is_array($__savedGroupModes)) {
+                foreach ($__savedGroupModes as $__gid => $__mode) {
+                    if ($__mode === "expanded" || $__mode === "collapsed") {
+                        $groupModes[(string)$__gid] = $__mode;
+                    }
+                }
+            }
+        }
+
         $json = Json::encode(
             [
                 "sections"   => $out,
@@ -236,6 +250,7 @@ final class Renderer
                 "selfItems"  => $selfItems,
                 "rootItems"  => $rootItems,
                 "counters"   => $counterValues,
+                "groupModes" => $groupModes,
                 "customSectionIds" => $customSectionIds,
             ],
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
@@ -246,6 +261,16 @@ final class Renderer
         // CSS для меню
         $css = '';
         $css .= '#menu-items-block .fgz-custom .ui-icon-set{background-color:currentColor!important;}';
+        // Цвета иконок модуля — как у штатных: берутся из переменных темы и меняются
+        // при наведении, активности и в свёрнутом меню.
+        $css .= '#menu-items-block .fgz-icon{color:var(--ui-color-design-plain-content-icon-secondary);}';
+        $css .= '#menu-items-block .fgz-icon-mask{background-color:currentColor!important;}';
+        $css .= '#menu-items-block .fgz-icon-svg svg, #menu-items-block .fgz-icon-svg svg *{fill:currentColor;stroke:currentColor;}';
+        $css .= '#menu-items-block .menu-item-block:hover .fgz-icon,';
+        $css .= '#menu-items-block .menu-item-active .fgz-icon,';
+        $css .= '#menu-items-block .menu-item-block[data-contains-active-item="Y"].menu-item-group-collapsing .fgz-icon{color:var(--ui-color-design-selection-content-icon);}';
+        $css .= '.menu-collapsed-mode:not(.menu-sliding-mode):not(.menu-animation-opening-mode) #menu-items-block .menu-item-block .fgz-icon,';
+        $css .= '.menu-animation-closing-mode #menu-items-block .fgz-icon{color:var(--ui-color-design-plain-content-icon);}';
         // Скрываем шестерёнку и drag-handle у ВСЕХ пунктов и разделов
         $css .= '#menu-items-block [data-role="item-edit-control"]{display:none!important;}';
         $css .= '#menu-items-block #bx_left_menu_fgz_personal_parent [data-role="item-edit-control"]{display:inline-flex!important;}';
@@ -556,6 +581,7 @@ JS;
     var USER_ID         = CFG.userId || 0;
     var BADGES          = (CFG.badges && typeof CFG.badges === 'object') ? CFG.badges : {};
     var COUNTERS        = (CFG.counters && typeof CFG.counters === 'object') ? CFG.counters : {};
+    var GROUP_MODES     = (CFG.groupModes && typeof CFG.groupModes === 'object') ? CFG.groupModes : {};
     var SELF_ITEMS      = Array.isArray(CFG.selfItems) ? CFG.selfItems : [];
     var ROOT_ITEMS      = Array.isArray(CFG.rootItems) ? CFG.rootItems : [];
     var SLIDER_URLS = {};
@@ -568,34 +594,6 @@ JS;
         });
     });
     var CUSTOM_SECTION_IDS = Array.isArray(CFG.customSectionIds) ? CFG.customSectionIds : [];
-
-    // Разовая очистка старых ключей без userId (fgz-mode-XXX)
-    /**
-     * Очищает старые ключи fgz-mode-fgz_ и fgz-mode-\d+ из localStorage.
-     *
-     * @return {void}
-     */
-    (function cleanupOldModeKeys() {
-        try {
-            Object.keys(localStorage).forEach(function(k){
-                if (/^fgz-mode-fgz_/.test(k) || /^fgz-mode-\d+$/.test(k)) {
-                    // ключ старого формата (без userId в префиксе)
-                    if (k.indexOf('fgz-mode-' + USER_ID + '-') !== 0) {
-                        localStorage.removeItem(k);
-                    }
-                }
-            });
-        } catch (e) {}
-    })();
-
-    // Страница логина/логаута — сбросить состояние свёрнутости из sessionStorage
-    if (!USER_ID) {
-        try {
-            Object.keys(sessionStorage).forEach(function(k){
-                if (k.indexOf('fgz-mode-') === 0) sessionStorage.removeItem(k);
-            });
-        } catch (e) {}
-    }
 
     /**
      * Возвращает корень левого меню на странице.
@@ -771,43 +769,15 @@ JS;
         return it.id ? safeId(it.id) : ('fgz_custom_' + safeId(it.link || it.title));
     }
 
-    // При новой сессии браузера чистим старые ключи свёрнутости из localStorage
-    (function resetModesOnce() {
-        try {
-            if (!sessionStorage.getItem('fgz-session-init')) {
-                sessionStorage.setItem('fgz-session-init', '1');
-                Object.keys(localStorage).forEach(function(k){
-                    if (k.indexOf('fgz-mode-') === 0) localStorage.removeItem(k);
-                });
-            }
-        } catch (e) {}
-    })();
-
     /**
-     * Возвращает стабильный ключ пункта в хранилище с учётом userId.
-     *
-     * @param {string} id Ключ раздела.
-     *
-     * @return {string}
-     */
-    function modeKey(id) {
-        return 'fgz-mode-' + USER_ID + '-' + id;
-    }
-
-    /**
-     * Возвращает сохранённое состояние свёрнутости раздела.
+     * Возвращает начальное состояние раздела из штатной настройки Б24.
      *
      * @param {string} id Ключ раздела.
      *
      * @return {string} "collapsed" или "expanded".
      */
-    function savedMode(id) {
-        try {
-            var stored = sessionStorage.getItem(modeKey(id));
-            if (stored === 'collapsed') return 'collapsed';
-            if (stored === 'expanded') return 'expanded';
-            return 'collapsed';
-        } catch (e) { return 'collapsed'; }
+    function initialGroupMode(id) {
+        return GROUP_MODES[String(id)] === 'expanded' ? 'expanded' : 'collapsed';
     }
 
     /**
@@ -822,13 +792,13 @@ JS;
     function applyIcon(iconEl, icon, title) {
         icon = (icon || '').trim();
         title = (title || '').trim();
-        iconEl.className = '';
+        iconEl.className = 'fgz-icon';
         iconEl.style.cssText = '';
         iconEl.textContent = '';
-        iconEl.style.color = 'rgba(255, 255, 255, 0.7)';
 
         if (/^data:image\//i.test(icon)) {
             // data:URI — не вырезаем кавычки! Оборачиваем в двойные
+            iconEl.className = 'fgz-icon fgz-icon-mask';
             iconEl.style.display = 'inline-block';
             iconEl.style.width = '22px';
             iconEl.style.height = '22px';
@@ -840,13 +810,12 @@ JS;
             iconEl.style.maskPosition = 'center';
             iconEl.style.webkitMaskSize = '22px';
             iconEl.style.maskSize = '22px';
-            iconEl.style.setProperty('background-color', 'rgba(255, 255, 255, 0.7)', 'important');
-            iconEl.style.setProperty('color', 'rgba(255, 255, 255, 0.7)', 'important');
             return;
         }
 
         if (/^(https?:|\/)/i.test(icon)) {
             var safe = icon.replace(/["'<>\\]/g, '');
+            iconEl.className = 'fgz-icon fgz-icon-mask';
             iconEl.style.display = 'inline-block';
             iconEl.style.width = '22px';
             iconEl.style.height = '22px';
@@ -858,35 +827,30 @@ JS;
             iconEl.style.maskPosition = 'center';
             iconEl.style.webkitMaskSize = '22px';
             iconEl.style.maskSize = '22px';
-            iconEl.style.color = 'rgba(255, 255, 255, 0.7)';
-            iconEl.style.setProperty('background-color', 'rgba(255, 255, 255, 0.7)', 'important');
             return;
         }
 
         if (icon.indexOf('<svg') !== -1) {
+            iconEl.className = 'fgz-icon fgz-icon-svg';
             iconEl.innerHTML = icon;
             iconEl.style.display = 'inline-flex';
             iconEl.style.alignItems = 'center';
             iconEl.style.justifyContent = 'center';
             iconEl.style.width = '22px';
             iconEl.style.height = '22px';
-            iconEl.style.color = 'rgba(255, 255, 255, 0.7)';
             var svg = iconEl.querySelector('svg');
             if (svg) {
                 svg.setAttribute('width', '22');
                 svg.setAttribute('height', '22');
-                svg.style.fill = 'rgba(255, 255, 255, 0.7)';
             }
             return;
         }
 
         if (icon && /^[a-z0-9\-]+$/i.test(icon)) {
-            iconEl.className = 'ui-icon-set --' + icon;
+            iconEl.className = 'fgz-icon fgz-icon-mask ui-icon-set --' + icon;
             iconEl.style.display = 'inline-block';
             iconEl.style.width = '22px';
             iconEl.style.height = '22px';
-            iconEl.style.setProperty('background-color', 'rgba(255, 255, 255, 0.7)', 'important');
-            iconEl.style.setProperty('color', 'rgba(255, 255, 255, 0.7)', 'important');
             return;
         }
 
@@ -909,7 +873,7 @@ JS;
             'data-status': 'show',
             'data-id': sec.id,
             'data-role': 'group',
-            'data-collapse-mode': savedMode(sec.id),
+            'data-collapse-mode': initialGroupMode(sec.id),
             'data-storage': '',
             'data-counter-id': '',
             'data-link': '',
@@ -927,7 +891,7 @@ JS;
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'menu-item-link';
-        btn.setAttribute('aria-expanded', savedMode(sec.id) === 'collapsed' ? 'false' : 'true');
+        btn.setAttribute('aria-expanded', initialGroupMode(sec.id) === 'collapsed' ? 'false' : 'true');
 
         var iconBox = document.createElement('span');
         iconBox.className = 'menu-item-icon-box';
@@ -972,7 +936,7 @@ JS;
     }
 
     /**
-     * Следит за aria-expanded заголовка и сохраняет состояние свёрнутости.
+     * Следит за aria-expanded заголовка и синхронизирует состояние свёрнутости.
      *
      * @param {HTMLElement} header Заголовок раздела.
      *
@@ -981,8 +945,6 @@ JS;
     function watchCollapse(header) {
         if (header.__fgzWatch) return;
         header.__fgzWatch = 1;
-        var id = header.getAttribute('data-id');
-        if (!id) return;
         var btn = header.querySelector('.menu-item-link');
         if (!btn) return;
 
@@ -996,7 +958,6 @@ JS;
             if (exp !== 'true' && exp !== 'false') return;
             var mode = exp === 'true' ? 'expanded' : 'collapsed';
             header.setAttribute('data-collapse-mode', mode);
-            try { sessionStorage.setItem(modeKey(id), mode); } catch (e) {}
         }
 
         new MutationObserver(sync).observe(btn, { attributes: true, attributeFilter: ['aria-expanded'] });
@@ -1050,7 +1011,7 @@ JS;
             e.stopPropagation();
             var mode = header.getAttribute('data-collapse-mode') === 'collapsed' ? 'expanded' : 'collapsed';
             header.setAttribute('data-collapse-mode', mode);
-            try { sessionStorage.setItem(modeKey(header.getAttribute('data-id')), mode); } catch (ex) {}
+            btn.setAttribute('aria-expanded', mode === 'expanded' ? 'true' : 'false');
         }, true);
     }
 
@@ -1592,27 +1553,6 @@ JS;
                     }
                 }
             }
-
-            /**
-             * Сворачивает штатные группы Bitrix по состоянию из sessionStorage.
-             *
-             * @return {void}
-             */
-            (function applyNativeGroupModes(){
-                var b = block();
-                if (!b) return;
-                b.querySelectorAll('li.menu-item-group:not(.fgz-section)').forEach(function(li){
-                    var id = li.getAttribute('data-id');
-                    if (!id) return;
-                    var mode = savedMode(id);
-                    li.setAttribute('data-collapse-mode', mode);
-                    var btn = li.querySelector('.menu-item-link');
-                    if (btn) {
-                        btn.setAttribute('aria-expanded', mode === 'collapsed' ? 'false' : 'true');
-                    }
-                    watchCollapse(li);
-                });
-            })();
 
             /**
              * Отключает drag&drop у всех пунктов меню через jsDD.
