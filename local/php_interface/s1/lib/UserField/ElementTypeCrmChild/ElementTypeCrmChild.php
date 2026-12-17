@@ -103,6 +103,41 @@ final class ElementTypeCrmChild extends ElementType
 
 		$items = self::resolveDisplayItems($userField, $additionalParameters, $entityTypeId);
 
+		// Самовосстановление значения: связи есть, а сохранённое значение поля пустое
+		// (так бывает у карточек, где выбор писался старым багом). Иначе в просмотре
+		// CRM вообще не запрашивает поле и показывает «не заполнено».
+		if ($values === [] && $items !== [])
+		{
+			$ownerTypeId = self::resolveOwnerTypeId($userField);
+			$ownerId = self::resolveOwnerId($userField, $additionalParameters);
+			$fieldName = (string)($userField['FIELD_NAME'] ?? $name);
+
+			if ($ownerTypeId > 0 && $ownerId > 0 && $fieldName !== '')
+			{
+				$itemValues = [];
+				foreach ($items as $item)
+				{
+					if (!empty($item['value']))
+					{
+						$itemValues[] = (string)$item['value'];
+					}
+				}
+
+				if ($itemValues !== [])
+				{
+					try
+					{
+						(new \Fg\UserField\ElementTypeCrmChild\ChildItemService())
+							->saveValue($ownerTypeId, $ownerId, $fieldName, $itemValues);
+						$values = $itemValues;
+					}
+					catch (\Throwable $e)
+					{
+					}
+				}
+			}
+		}
+
 		// Удалять значения можно только у ещё не сохранённой карточки
 		$entityValueId = (int)($additionalParameters['ENTITY_VALUE_ID'] ?? ($userField['ENTITY_VALUE_ID'] ?? 0));
 		$canRemove = ($entityValueId <= 0);

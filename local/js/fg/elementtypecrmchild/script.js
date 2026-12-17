@@ -671,6 +671,9 @@
 			}
 			for (var i = 0; i < state.values.length; i++) {
 				if (String(state.values[i].value) === String(item.value)) {
+					// значение уже выбрано (например, показано из связей) —
+					// всё равно сохраняем, чтобы оно попало в поле карточки
+					syncAndSave();
 					return;
 				}
 			}
