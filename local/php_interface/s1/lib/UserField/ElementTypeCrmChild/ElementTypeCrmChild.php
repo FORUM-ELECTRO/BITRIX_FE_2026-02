@@ -103,8 +103,7 @@ final class ElementTypeCrmChild extends ElementType
 
 		$items = self::resolveDisplayItems($userField, $additionalParameters, $entityTypeId);
 
-		// Удалять значения можно только у ещё не сохранённой карточки:
-		// у сохранённой связи убираются через штатную вкладку «Объекты».
+		// Удалять значения можно только у ещё не сохранённой карточки
 		$entityValueId = (int)($additionalParameters['ENTITY_VALUE_ID'] ?? ($userField['ENTITY_VALUE_ID'] ?? 0));
 		$canRemove = ($entityValueId <= 0);
 
@@ -131,7 +130,7 @@ final class ElementTypeCrmChild extends ElementType
 			. self::buildValuesHtml($items, $canRemove, false) . '</div>';
 		$html .= '<div class="fg-crmchild__inputs" data-role="inputs">'
 			. self::buildInputsHtml($name, $items, $multiple) . '</div>';
-		// Кнопка выбора в штатной обёртке ui.tile.selector (рамка как у штатного поля)
+		// Кнопка выбора в штатной обёртке ui.tile.selector
 		$html .= '<span class="ui-tile-selector-selector-wrap fg-crmchild__picker">'
 			. '<span class="ui-tile-selector-selector">'
 			. '<span class="ui-tile-selector-select-container" data-role="select">'

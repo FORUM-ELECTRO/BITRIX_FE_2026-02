@@ -456,7 +456,12 @@ final class ChildItemService
 			global $USER_FIELD_MANAGER;
 			if ($USER_FIELD_MANAGER)
 			{
-				$USER_FIELD_MANAGER->Update($ufEntityId, $entityId, [$fieldName => $values]);
+				// Для одиночного поля ядро ждёт строку, для множественного — массив
+				$fieldValue = $this->isFieldMultiple($entityTypeId, $fieldName)
+					? $values
+					: (string)($values[0] ?? '');
+
+				$USER_FIELD_MANAGER->Update($ufEntityId, $entityId, [$fieldName => $fieldValue]);
 
 				return true;
 			}
@@ -659,6 +664,29 @@ final class ChildItemService
 	 * @param int $ownerTypeId тип сущности владельца
 	 * @param string $fieldName имя поля
 	 */
+	/**
+	 * Является ли поле множественным (MULTIPLE=Y).
+	 */
+	private function isFieldMultiple(int $ownerTypeId, string $fieldName): bool
+	{
+		try
+		{
+			$ufEntityId = (string)\CCrmOwnerType::ResolveUserFieldEntityID($ownerTypeId);
+			if ($ufEntityId === '')
+			{
+				return false;
+			}
+
+			$field = \CUserTypeEntity::GetList([], ['ENTITY_ID' => $ufEntityId, 'FIELD_NAME' => $fieldName])->Fetch();
+
+			return is_array($field) && ($field['MULTIPLE'] ?? 'N') === 'Y';
+		}
+		catch (\Throwable $e)
+		{
+			return false;
+		}
+	}
+
 	private function resolveChildTypeId(int $ownerTypeId, string $fieldName): int
 	{
 		try
