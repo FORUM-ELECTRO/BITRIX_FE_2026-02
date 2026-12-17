@@ -442,6 +442,20 @@ final class ChildItemService
 
 		$values = array_values(array_filter(array_map('strval', $values), static fn(string $v): bool => $v !== ''));
 
+		// Поле должно существовать на этой сущности: иначе это вызов не для той
+		// карточки (например, сохранили в родителя вместо текущего элемента).
+		$ufEntityId = (string)\CCrmOwnerType::ResolveUserFieldEntityID($entityTypeId);
+		if ($ufEntityId === '')
+		{
+			return false;
+		}
+
+		$fieldInfo = \CUserTypeEntity::GetList([], ['ENTITY_ID' => $ufEntityId, 'FIELD_NAME' => $fieldName])->Fetch();
+		if (!$fieldInfo)
+		{
+			return false;
+		}
+
 		// Значение поля хранится отдельно от связей, поэтому связи синхронизируются с выбранными значениями
 		$childTypeId = $this->resolveChildTypeId($entityTypeId, $fieldName);
 		if ($childTypeId > 0)
