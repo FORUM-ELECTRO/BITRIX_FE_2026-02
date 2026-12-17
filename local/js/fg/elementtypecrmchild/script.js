@@ -554,11 +554,38 @@
 		/**
 		 * Сохранение значения поля на сервере
 		 */
+		/**
+		 * Текущая карточка (сущность/ID), а не родитель из поля карточки.
+		 */
+		var getCardEntity = function () {
+			try {
+				var editor = getEditor();
+				if (editor) {
+					var typeId = (typeof editor.getEntityTypeId === 'function') ? (parseInt(editor.getEntityTypeId(), 10) || 0) : 0;
+					var id = (typeof editor.getEntityId === 'function') ? (parseInt(editor.getEntityId(), 10) || 0) : 0;
+					if (id > 0) {
+						return { typeId: typeId, id: id };
+					}
+				}
+			} catch (e) {}
+			try {
+				var m = String(window.location.href).match(/\/type\/(\d+)\/details\/(\d+)/);
+				if (m) {
+					return { typeId: parseInt(m[1], 10) || 0, id: parseInt(m[2], 10) || 0 };
+				}
+			} catch (e) {}
+			return { typeId: 0, id: 0 };
+		};
+
 		var syncAndSave = function () {
 			syncInputs();
 			notify();
 
 			var ctx = getContext();
+			var card = getCardEntity();
+			if (card.id > 0) {
+				ctx = card;
+			}
 			var values = [];
 			for (var i = 0; i < state.values.length; i++) {
 				values.push(state.values[i].value);
@@ -1046,6 +1073,14 @@
 		syncInputs();
 		load(function () {
 			renderValues();
+			syncInputs();
+			var currentValues = [];
+			for (var vi = 0; vi < state.values.length; vi++) {
+				currentValues.push(state.values[vi].value);
+			}
+			// Значение из связей (когда в БД поле пустое) кладём в модель карточки,
+			// чтобы оно сохранилось при сохранении карточки.
+			syncModelValue(currentValues);
 		});
 	};
 
