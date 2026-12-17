@@ -94,6 +94,14 @@ class CBPFgGetAddressData extends BaseActivity
 			$coords = $parsed[1] ?? '';
 			$lat = (string)($fields['latitude'] ?? (is_array($coords) ? ($coords[0] ?? '') : ''));
 			$lon = (string)($fields['longitude'] ?? (is_array($coords) ? ($coords[1] ?? '') : ''));
+			if (!is_numeric($lat) || (float)$lat === 0.0)
+			{
+				$lat = '';
+			}
+			if (!is_numeric($lon) || (float)$lon === 0.0)
+			{
+				$lon = '';
+			}
 			$full = (string)($parsed[0] ?? '');
 		}
 
@@ -105,21 +113,28 @@ class CBPFgGetAddressData extends BaseActivity
 		$street = (string)($collection[AddressFieldType::STREET] ?? '');
 		$parts = self::splitHouseParts((string)($collection[AddressFieldType::BUILDING] ?? ''));
 		$postalCode = (string)($collection[AddressFieldType::POSTAL_CODE] ?? '');
+		$hasStructured = $country !== '' || $region !== '' || $locality !== '' || $street !== ''
+			|| (string)($collection[AddressFieldType::BUILDING] ?? '') !== '';
 
 		// Обогащение Dadata, код региона ОКАТО ОКТМО кадастр
-		$enriched = $this->enrich($lat, $lon, $full);
+		$enriched = $this->enrich($lat, $lon, $hasStructured ? '' : $full);
 
-		$this->preparedProperties['FullAddress'] = $enriched['fullAddress'] !== '' ? $enriched['fullAddress'] : $full;
+		$this->preparedProperties['FullAddress'] = $full !== '' ? $full : $enriched['fullAddress'];
 		$this->preparedProperties['Country'] = $country !== '' ? $country : $enriched['country'];
 		$this->preparedProperties['Region'] = $region !== '' ? $region : $enriched['region'];
-		$this->preparedProperties['RegionCode'] = $enriched['regionCode'];
+		$regionCode = $region !== '' ? self::detectRegionCode($region) : '';
+		if ($regionCode === '')
+		{
+			$regionCode = (string)($enriched['regionCode'] ?? '');
+		}
+		$this->preparedProperties['RegionCode'] = $regionCode;
 		$this->preparedProperties['PostalCode'] = $postalCode !== '' ? $postalCode : $enriched['postalIndex'];
 		$this->preparedProperties['Okato'] = $enriched['okato'];
 		$this->preparedProperties['Oktmo'] = $enriched['oktmo'];
 		$this->preparedProperties['TaxCode'] = $enriched['taxCode'];
-		$this->preparedProperties['Municipality'] = $enriched['municipality'] !== '' ? $enriched['municipality'] : $municipality;
-		$this->preparedProperties['Locality'] = $locality !== '' ? $locality : $enriched['locality'];
-		$this->preparedProperties['Street'] = $street !== '' ? $street : $enriched['street'];
+		$this->preparedProperties['Municipality'] = $municipality !== '' ? $municipality : $enriched['municipality'];
+		$this->preparedProperties['Locality'] = $hasStructured ? $locality : ($locality !== '' ? $locality : $enriched['locality']);
+		$this->preparedProperties['Street'] = $hasStructured ? $street : ($street !== '' ? $street : $enriched['street']);
 		$house = $parts['house'];
 		$block = $parts['block'];
 		$building = $parts['building'];
@@ -127,15 +142,15 @@ class CBPFgGetAddressData extends BaseActivity
 		$blockTypeLower = mb_strtolower(trim((string)($enriched['blockType'] ?? '')));
 		$dadataBlock = self::formatBlock($enriched);
 
-		if ($house === '')
+		if (!$hasStructured && $house === '')
 		{
 			$house = (string)($enriched['house'] ?? '');
 		}
-		if ($building === '' && in_array($blockTypeLower, ['к', 'корп', 'корпус'], true))
+		if (!$hasStructured && $building === '' && in_array($blockTypeLower, ['к', 'корп', 'корпус'], true))
 		{
 			$building = $dadataBlock;
 		}
-		if ($block === '' && ($blockTypeLower === '' || in_array($blockTypeLower, ['с', 'стр', 'строение'], true)))
+		if (!$hasStructured && $block === '' && ($blockTypeLower === '' || in_array($blockTypeLower, ['с', 'стр', 'строение'], true)))
 		{
 			$block = $dadataBlock;
 		}
@@ -143,11 +158,12 @@ class CBPFgGetAddressData extends BaseActivity
 		$this->preparedProperties['House'] = $house;
 		$this->preparedProperties['Block'] = $block;
 		$this->preparedProperties['Building'] = $building;
-		$this->preparedProperties['Apartment'] = (string)($collection[AddressFieldType::ADDRESS_LINE_2] ?? '');
-		if ($this->preparedProperties['Apartment'] === '')
+		$apartment = $hasStructured ? (string)($collection[AddressFieldType::ADDRESS_LINE_2] ?? '') : '';
+		if ($apartment === '' && !$hasStructured)
 		{
-			$this->preparedProperties['Apartment'] = $enriched['apartment'];
+			$apartment = (string)($enriched['apartment'] ?? '');
 		}
+		$this->preparedProperties['Apartment'] = $apartment;
 		$this->preparedProperties['Cadastral'] = $enriched['cadastral'];
 		$this->preparedProperties['Latitude'] = $lat;
 		$this->preparedProperties['Longitude'] = $lon;
@@ -194,7 +210,12 @@ class CBPFgGetAddressData extends BaseActivity
 
 		$enricherClass = '\\Fg\\UserField\\AddressTypeMapAddressDaData\\Address\\Enricher';
 		$clientClass = '\\Fg\\UserField\\AddressTypeMapAddressDaData\\Dadata\\Client';
-		if ($lat === '' || $lon === '' || !class_exists($enricherClass) || !class_exists($clientClass))
+		if (
+			$lat === '' || $lon === ''
+			|| !is_numeric($lat) || !is_numeric($lon)
+			|| (float)$lat === 0.0 || (float)$lon === 0.0
+			|| !class_exists($enricherClass) || !class_exists($clientClass)
+		)
 		{
 			return $empty;
 		}
@@ -237,14 +258,14 @@ class CBPFgGetAddressData extends BaseActivity
 		$block = '';
 		$buildingPart = '';
 
-		if (preg_match('/(?:стр|строение|с)\.?\s*[0-9][0-9A-Za-zА-Яа-яЁё\/\-]*\s*$/iu', $building, $m, PREG_OFFSET_CAPTURE))
+		if (preg_match('/(?<![а-яёa-z])(?:стр|строение|с)\.?\s*[0-9][0-9A-Za-zА-Яа-яЁё\/\-]*\s*$/iu', $building, $m, PREG_OFFSET_CAPTURE))
 		{
 			$offset = (int)$m[0][1];
 			$block = trim(substr($building, $offset));
 			$building = trim(substr($building, 0, $offset));
 		}
 
-		if (preg_match('/(?:корп|корпус|к)\.?\s*[0-9][0-9A-Za-zА-Яа-яЁё\/\-]*\s*$/iu', $building, $m, PREG_OFFSET_CAPTURE))
+		if (preg_match('/(?<![а-яёa-z])(?:корп|корпус|к)\.?\s*[0-9][0-9A-Za-zА-Яа-яЁё\/\-]*\s*$/iu', $building, $m, PREG_OFFSET_CAPTURE))
 		{
 			$offset = (int)$m[0][1];
 			$buildingPart = trim(substr($building, $offset));
@@ -259,6 +280,88 @@ class CBPFgGetAddressData extends BaseActivity
 		}
 
 		return ['house' => $house, 'building' => $buildingPart, 'block' => $block];
+	}
+
+	/**
+	 * Определяет код региона по названию
+	 *
+	 * @param string $region название региона
+	 */
+	private static function detectRegionCode(string $region): string
+	{
+		$normalize = static function (string $value): string {
+			$value = mb_strtolower($value, 'UTF-8');
+			$value = str_replace('ё', 'е', $value);
+			$value = preg_replace('/[^0-9a-zа-я]+/u', ' ', $value);
+			$stop = ['область', 'обл', 'край', 'республика', 'респ', 'автономная', 'автономный', 'округ', 'ао', 'г', 'город'];
+			$tokens = array_values(array_filter(
+				explode(' ', trim((string)$value)),
+				static function ($token) use ($stop) {
+					return $token !== '' && !in_array($token, $stop, true);
+				}
+			));
+
+			return implode(' ', $tokens);
+		};
+
+		$key = $normalize($region);
+		if ($key === '')
+		{
+			return '';
+		}
+
+		$map = [
+			'адыгея' => '01', 'алтай' => '04', 'алтайский' => '22', 'амурская' => '28',
+			'архангельская' => '29', 'астраханская' => '30', 'башкортостан' => '02',
+			'белгородская' => '31', 'брянская' => '32', 'бурятия' => '03',
+			'владимирская' => '33', 'волгоградская' => '34', 'вологодская' => '35',
+			'воронежская' => '36', 'дагестан' => '05', 'донецкая народная' => '80',
+			'еврейская' => '79', 'забайкальский' => '75', 'запорожская' => '85',
+			'ивановская' => '37', 'ингушетия' => '06', 'иркутская' => '38',
+			'кабардино балкарская' => '07', 'калининградская' => '39', 'калмыкия' => '08',
+			'калужская' => '40', 'камчатский' => '41', 'карачаево черкесская' => '09',
+			'карелия' => '10', 'кемеровская' => '42', 'кировская' => '43', 'коми' => '11',
+			'костромская' => '44', 'краснодарский' => '23', 'красноярский' => '24',
+			'крым' => '91', 'курганская' => '45', 'курская' => '46', 'ленинградская' => '47',
+			'липецкая' => '48', 'луганская народная' => '81', 'магаданская' => '49',
+			'марий эл' => '12', 'мордовия' => '13', 'москва' => '77', 'московская' => '50',
+			'мурманская' => '51', 'ненецкий' => '83', 'нижегородская' => '52',
+			'новгородская' => '53', 'новосибирская' => '54', 'омская' => '55',
+			'оренбургская' => '56', 'орловская' => '57', 'пензенская' => '58',
+			'пермский' => '59', 'приморский' => '25', 'псковская' => '60',
+			'ростовская' => '61', 'рязанская' => '62', 'самарская' => '63',
+			'санкт петербург' => '78', 'саратовская' => '64', 'саха якутия' => '14',
+			'сахалинская' => '65', 'свердловская' => '66', 'северная осетия' => '15',
+			'смоленская' => '67', 'ставропольский' => '26', 'тамбовская' => '68',
+			'татарстан' => '16', 'тверская' => '69', 'томская' => '70', 'тульская' => '71',
+			'тыва' => '17', 'тюменская' => '72', 'удмуртская' => '18', 'ульяновская' => '73',
+			'хабаровский' => '27', 'хакасия' => '19', 'ханты мансийский югра' => '86',
+			'херсонская' => '84', 'челябинская' => '74', 'чеченская' => '20',
+			'чувашская' => '21', 'чукотский' => '87', 'ямало ненецкий' => '89',
+			'ярославская' => '76',
+		];
+
+		if (isset($map[$key]))
+		{
+			return $map[$key];
+		}
+
+		$bestCode = '';
+		$bestLength = 0;
+		foreach ($map as $needle => $code)
+		{
+			if (str_contains($key, $needle) || str_contains($needle, $key))
+			{
+				$length = mb_strlen($needle, 'UTF-8');
+				if ($length > $bestLength)
+				{
+					$bestLength = $length;
+					$bestCode = $code;
+				}
+			}
+		}
+
+		return $bestCode;
 	}
 
 	/**
