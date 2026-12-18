@@ -176,10 +176,6 @@ final class AddressTypeMapAddressDaData extends AddressType
 		{
 			$missing[] = 'Улица';
 		}
-		if (preg_match('/[0-9]/', $line1) !== 1)
-		{
-			$missing[] = 'Номер дома';
-		}
 
 		return $missing;
 	}

@@ -47,6 +47,7 @@ class MapAddressUfComponent extends BaseUfComponent implements Controllerable
 			'suggest' => ['+prefilters' => $prefilters],
 			'geolocate' => ['+prefilters' => $prefilters],
 			'points' => ['+prefilters' => $prefilters],
+			'point' => ['+prefilters' => $prefilters],
 		];
 	}
 
@@ -86,6 +87,18 @@ class MapAddressUfComponent extends BaseUfComponent implements Controllerable
 		// Только адреса и координаты (light) — без карточных данных проекта.
 		// Полный набор (client, заявки, предложения) выдаёт pointAction с per-record проверкой.
 		return (new ProjectsController())->pointsAction($entityTypeId, [], 500, true);
+	}
+
+	/**
+	 * Получение полных данных точки объекта для всплывающей карточки
+	 *
+	 * @param int $id идентификатор объекта
+	 * @param int $entityTypeId тип смарт-процесса объектов
+	 * @return array<string, mixed>|null
+	 */
+	public function pointAction(int $id = 0, int $entityTypeId = 164): ?array
+	{
+		return (new ProjectsController())->pointAction($id, $entityTypeId);
 	}
 }
 
