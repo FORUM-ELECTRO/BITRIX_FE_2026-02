@@ -2804,40 +2804,6 @@
 			html += '</section>';
 		}
 
-		// Вывод блока клиента компания и контакт
-		if (point.client)
-		{
-			html += '<section class="fg-map-block">';
-			html += '<div class="fg-map-block__title">Клиент</div>';
-
-			['company', 'contact'].forEach(function (key)
-			{
-				var item = point.client[key];
-
-				if (!item)
-				{
-					return;
-				}
-
-				html += '<div class="fg-map-client">';
-				html += '<a class="fg-map-block__link" href="' + escapeHtml(item.url) + '">' + escapeHtml(item.name) + '</a>';
-
-				if (item.phones && item.phones.length)
-				{
-					html += '<div class="fg-map-client__row">' + escapeHtml(item.phones.join(', ')) + '</div>';
-				}
-
-				if (item.emails && item.emails.length)
-				{
-					html += '<div class="fg-map-client__row">' + escapeHtml(item.emails.join(', ')) + '</div>';
-				}
-
-				html += '</div>';
-			});
-
-			html += '</section>';
-		}
-
 		if (point.requests && point.requests.length)
 		{
 			html += '<section class="fg-map-block">';

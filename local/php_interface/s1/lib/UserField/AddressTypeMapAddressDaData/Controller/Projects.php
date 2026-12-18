@@ -416,7 +416,6 @@ final class Projects extends Controller
 			];
 
 			$context = $this->getObjectContext((int)$row['ID'], (int)$row['PROJECT_ID']);
-			$result[count($result) - 1]['client'] = $context['client'];
 			$result[count($result) - 1]['requests'] = $context['requests'];
 			$result[count($result) - 1]['requestsTotal'] = $context['requestsTotal'];
 			$result[count($result) - 1]['proposals'] = $context['proposals'];
@@ -892,7 +891,6 @@ final class Projects extends Controller
 		}
 
 		$result = $empty;
-		$result['client'] = $this->getProjectClient($projectId);
 		$result['requestsTotal'] = count($requestIds);
 		$result['proposalsTotal'] = count($proposalIds);
 
