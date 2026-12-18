@@ -156,9 +156,50 @@
 		var line1 = String(address.getFieldValue(AddressType.ADDRESS_LINE_1) || '');
 
 		var hasStreet = /[а-яёa-z]/i.test(line1);
-		var hasHouse = /[0-9]/.test(line1);
 
-		return !!(country && region && locality && hasStreet && hasHouse);
+		return !!(country && region && locality && hasStreet);
+	}
+
+	/**
+	 * Получение списка незаполненных обязательных полей адреса
+	 *
+	 * @param {Object|null} address объект адреса
+	 * @returns {Array<string>}
+	 */
+	function getMissingList(address)
+	{
+		var missing = [];
+
+		if (!address)
+		{
+			return ['coords', 'country', 'region', 'locality', 'street'];
+		}
+
+		if (!hasCoordinates(address))
+		{
+			missing.push('coords');
+		}
+
+		if (!address.getFieldValue(AddressType.COUNTRY))
+		{
+			missing.push('country');
+		}
+		if (!address.getFieldValue(AddressType.ADM_LEVEL_1))
+		{
+			missing.push('region');
+		}
+		if (!address.getFieldValue(AddressType.LOCALITY))
+		{
+			missing.push('locality');
+		}
+
+		var line1 = String(address.getFieldValue(AddressType.ADDRESS_LINE_1) || '');
+		if (!/[а-яёa-z]/i.test(line1))
+		{
+			missing.push('street');
+		}
+
+		return missing;
 	}
 
 	/**
@@ -492,9 +533,14 @@
 		this.lonInput = null;
 		this.coordJsonInput = null;
 		this.dadataBlock = null;
+		this.copyButton = null;
 		this.dadataFields = [];
 		this.valueInput = null;
 		this.formattedInput = null;
+		this.fieldWrapper = null;
+		this.fieldErrorObserver = null;
+		this.fieldErrorObserverTimer = null;
+		this.fieldErrorObserverAttempts = 0;
 
 		this.dadataRequestCount = 0;
 		this.dadataRequestLimit = 50;
@@ -504,6 +550,9 @@
 		this.suggestDropdown = null;
 		this.suggestTimer = null;
 		this.suggestRequestId = 0;
+
+		this.pointDataCache = {};
+		this.pointDataLoading = {};
 	}
 
 	/**
@@ -659,7 +708,7 @@
 		var initialStreet = this.address ? (this.address.getFieldValue(AddressType.STREET) || '') : '';
 
 		this.streetField = createEditableField('Улица', initialStreet, true);
-		this.houseField = createEditableField('Номер дома', initialParts.house, true);
+		this.houseField = createEditableField('Номер дома', initialParts.house, false);
 		this.buildingField = createEditableField('Корпус', initialParts.building || '');
 		this.blockField = createEditableField('Строение', initialParts.block || '');
 		this.osmFieldsContainer.appendChild(this.streetField.block);
@@ -673,6 +722,19 @@
 		this.blockField.input.addEventListener('change', function () { self.updateHouseAndBlock(); });
 		this.mapInfoOverlay.appendChild(this.coordsBlock);
 		this.mapInfoOverlay.appendChild(this.dadataBlock);
+
+		this.copyButton = document.createElement('button');
+		this.copyButton.type = 'button';
+		this.copyButton.className = 'map-address-overlay-copy';
+		this.copyButton.title = 'Скопировать данные';
+		this.copyButton.innerHTML = '<span class="map-address-overlay-copy-text">Копировать</span>';
+		this.copyButton.addEventListener('click', function (event)
+		{
+			event.preventDefault();
+			event.stopPropagation();
+			self.copyOverlayData();
+		});
+		this.mapInfoOverlay.appendChild(this.copyButton);
 
 		this.widget.subscribeOnAddressChangedEvent(function (event)
 		{
@@ -701,6 +763,7 @@
 
 		this.initSuggest();
 		processStateFields(this.osmFieldsContainer);
+		this.refreshRequiredHighlight();
 
 		return this.layoutNode;
 	};
@@ -914,10 +977,135 @@
 		this.widget.address = this.address;
 		this.valueInput.value = isComplete(this.address) ? this.address.toJson() : '';
 		this.formattedInput.value = this.getRawFormattedValue();
+		this.refreshRequiredHighlight();
 
 		BX.onCustomEvent(window, 'onUIEntityEditorUserFieldExternalChanged', [this.fieldName]);
 		BX.onCustomEvent(window, 'onCrmEntityEditorUserFieldExternalChanged', [this.fieldName]);
 	};
+	/**
+	 * Подсветка конкретных незаполненных обязательных полей адреса.
+	 * Работает только когда штатная валидация CRM пометила поле ошибкой.
+	 */
+	MapEntry.prototype.refreshRequiredHighlight = function ()
+	{
+		var active = !!(this.fieldWrapper && this.fieldWrapper.classList.contains('ui-entity-editor-field-error'));
+		var missing = active ? (this.address ? getMissingList(this.address) : getMissingList(null)) : [];
+		var flags = {};
+		for (var i = 0; i < missing.length; i++)
+		{
+			flags[missing[i]] = true;
+		}
+
+		this.setFieldError(this.mapContainer, !!flags['coords']);
+		this.setStandardFieldError('Страна', !!flags['country']);
+		this.setStandardFieldError('Регион', !!flags['region']);
+		this.setStandardFieldError('Населенный пункт', !!flags['locality']);
+		this.setFieldError(this.streetField ? this.streetField.block : null, !!flags['street']);
+	};
+
+	/**
+	 * Наблюдение за штатной ошибкой поля в редакторе карточки
+	 */
+	MapEntry.prototype.initValidationObserver = function ()
+	{
+		var self = this;
+
+		if (this.fieldErrorObserver)
+		{
+			return;
+		}
+
+		var node = this.layoutNode;
+		var wrapper = null;
+		while (node && node !== document.body)
+		{
+			if (node.classList && node.classList.contains('ui-entity-editor-content-block'))
+			{
+				for (var i = 0; i < node.children.length; i++)
+				{
+					if (node.children[i].classList && node.children[i].classList.contains('ui-entity-editor-block-title'))
+					{
+						wrapper = node;
+						break;
+					}
+				}
+				if (wrapper)
+				{
+					break;
+				}
+			}
+			node = node.parentElement;
+		}
+
+		if (!wrapper)
+		{
+			this.fieldErrorObserverAttempts++;
+			if (this.fieldErrorObserverAttempts < 20)
+			{
+				this.fieldErrorObserverTimer = window.setTimeout(function ()
+				{
+					self.initValidationObserver();
+				}, 200);
+			}
+			return;
+		}
+
+		this.fieldWrapper = wrapper;
+		if (typeof MutationObserver !== 'undefined')
+		{
+			this.fieldErrorObserver = new MutationObserver(function ()
+			{
+				self.refreshRequiredHighlight();
+			});
+			this.fieldErrorObserver.observe(wrapper, { attributes: true, attributeFilter: ['class'] });
+		}
+
+		this.refreshRequiredHighlight();
+	};
+
+	/**
+	 * Подсветка штатного поля по заголовку
+	 */
+	MapEntry.prototype.setStandardFieldError = function (title, flag)
+	{
+		if (!this.osmFieldsContainer)
+		{
+			return;
+		}
+
+		var labels = this.osmFieldsContainer.querySelectorAll('.ui-entity-editor-block-title-text');
+		for (var i = 0; i < labels.length; i++)
+		{
+			var text = (labels[i].textContent || '').trim();
+			if (text.indexOf(title) === 0)
+			{
+				var block = labels[i].parentNode ? labels[i].parentNode.parentNode : null;
+				this.setFieldError(block, flag);
+				break;
+			}
+		}
+	};
+
+	/**
+	 * Подсветка произвольного узла
+	 */
+	MapEntry.prototype.setFieldError = function (node, flag)
+	{
+		if (!node)
+		{
+			return;
+		}
+
+		if (flag)
+		{
+			node.classList.add('map-address-field-error');
+		}
+		else
+		{
+			node.classList.remove('map-address-field-error');
+		}
+	};
+
 	/**
 	 * Переключение блока дополнительных полей
 	 */
@@ -1092,6 +1280,7 @@
 		}
 
 		this.formattedInput.value = this.getRawFormattedValue();
+		this.refreshRequiredHighlight();
 
 		BX.onCustomEvent(window, 'onUIEntityEditorUserFieldExternalChanged', [this.fieldName]);
 		BX.onCustomEvent(window, 'onCrmEntityEditorUserFieldExternalChanged', [this.fieldName]);
@@ -1118,6 +1307,110 @@
 		{
 			this.coordJsonInput.textContent = coords ? JSON.stringify({ lat: parseFloat(lat), lng: parseFloat(lon) }) : '';
 		}
+	};
+
+	/**
+	 * Копирование данных блока координат и Dadata в буфер обмена
+	 */
+	MapEntry.prototype.copyOverlayData = function ()
+	{
+		if (!this.mapInfoOverlay)
+		{
+			return;
+		}
+
+		var items = this.mapInfoOverlay.querySelectorAll('.map-address-info-item');
+		var lines = [];
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var label = items[i].querySelector('.map-address-info-label');
+			var value = items[i].querySelector('.map-address-info-value');
+			var text = value ? String(value.textContent || '').trim() : '';
+
+			if (text === '')
+			{
+				continue;
+			}
+
+			var name = label ? String(label.textContent || '').trim() : '';
+			if (name.charAt(name.length - 1) === ':')
+			{
+				name = name.slice(0, -1).trim();
+			}
+
+			lines.push(name !== '' ? name + ': ' + text : text);
+		}
+
+		var text = lines.join('\n');
+
+		if (text === '')
+		{
+			return;
+		}
+
+		var self = this;
+		var done = function ()
+		{
+			if (self.copyButton)
+			{
+				var copyText = self.copyButton.querySelector('.map-address-overlay-copy-text');
+				if (copyText)
+				{
+					copyText.textContent = 'Скопировано';
+				}
+				window.setTimeout(function ()
+				{
+					if (copyText)
+					{
+						copyText.textContent = 'Копировать';
+					}
+				}, 1500);
+			}
+		};
+
+		if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function')
+		{
+			navigator.clipboard.writeText(text).then(done).catch(function ()
+			{
+				self.copyOverlayTextFallback(text, done);
+			});
+		}
+		else
+		{
+			this.copyOverlayTextFallback(text, done);
+		}
+	};
+
+	/**
+	 * Резервное копирование текста через скрытую textarea
+	 *
+	 * @param {string} text текст
+	 * @param {Function} done callback успеха
+	 */
+	MapEntry.prototype.copyOverlayTextFallback = function (text, done)
+	{
+		var textarea = document.createElement('textarea');
+		textarea.value = text;
+		textarea.setAttribute('readonly', '');
+		textarea.style.position = 'fixed';
+		textarea.style.opacity = '0';
+		document.body.appendChild(textarea);
+		textarea.select();
+
+		try
+		{
+			document.execCommand('copy');
+			if (typeof done === 'function')
+			{
+				done();
+			}
+		}
+		catch (e)
+		{
+		}
+
+		document.body.removeChild(textarea);
 	};
 
 	/**
@@ -1381,6 +1674,10 @@
 			{
 				marker.title = title;
 			}
+			if (point.stageColor)
+			{
+				marker.style.background = point.stageColor;
+			}
 
 			marker.addEventListener('click', function (event)
 			{
@@ -1486,7 +1783,7 @@
 			return;
 		}
 
-		var radius = 5;
+		var radius = 8;
 
 		for (var i = 0; i < this.projectMarkers.length; i++)
 		{
@@ -1550,7 +1847,7 @@
 		var centerPoint = map.project(event.center, event.zoom);
 		var halfWidth = size.x / 2;
 		var halfHeight = size.y / 2;
-		var radius = 5;
+		var radius = 8;
 
 		for (var i = 0; i < this.projectMarkers.length; i++)
 		{
@@ -1621,10 +1918,116 @@
 			return;
 		}
 
-		var point = marker.data;
+		this.openProjectPopup(markerEl, marker, marker.data);
+	};
+
+	/**
+	 * Открытие карточки точки с догрузкой полных данных объекта
+	 *
+	 * @param {Element} markerEl элемент точки
+	 * @param {Object} marker данные маркера
+	 * @param {Object} point данные точки
+	 */
+	MapEntry.prototype.openProjectPopup = function (markerEl, marker, point)
+	{
+		var self = this;
 		var popup = document.createElement('div');
 		popup.className = 'map-address-project-popup';
+		popup.innerHTML = this.buildProjectPopupHtml(point, true);
 
+		this.bindProjectPopupEvents(popup);
+		this.projectMarkersLayer.appendChild(popup);
+		this.projectPopup = { el: popup, anchor: markerEl, marker: marker };
+		this.positionProjectMarkers();
+
+		var id = Number(point.id) || 0;
+		if (id <= 0)
+		{
+			return;
+		}
+
+		var cache = this.pointDataCache[id] || null;
+		if (cache)
+		{
+			this.renderProjectPopupData(popup, point, cache);
+
+			return;
+		}
+
+		if (this.pointDataLoading[id])
+		{
+			return;
+		}
+
+		this.pointDataLoading[id] = true;
+
+		BX.ajax.runComponentAction('fg:fileman.field.address.dadata', 'point', {
+			mode: 'class',
+			data: { id: id, entityTypeId: PROJECT_ENTITY_TYPE_ID }
+		}).then(function (response)
+		{
+			self.pointDataLoading[id] = false;
+
+			var data = response && response.data ? response.data : null;
+			if (data && typeof data === 'object')
+			{
+				self.pointDataCache[id] = data;
+
+				if (self.projectPopup && self.projectPopup.anchor === markerEl)
+				{
+					self.renderProjectPopupData(self.projectPopup.el, point, data);
+				}
+			}
+			else if (self.projectPopup && self.projectPopup.anchor === markerEl)
+			{
+				self.renderProjectPopupData(self.projectPopup.el, point, null);
+			}
+		}).catch(function ()
+		{
+			self.pointDataLoading[id] = false;
+
+			if (self.projectPopup && self.projectPopup.anchor === markerEl)
+			{
+				self.renderProjectPopupData(self.projectPopup.el, point, null);
+			}
+		});
+	};
+
+	/**
+	 * Перерисовка содержимого карточки точки после загрузки данных
+	 *
+	 * @param {Element} popup элемент карточки
+	 * @param {Object} point базовые данные точки
+	 * @param {Object|null} detail полные данные точки
+	 */
+	MapEntry.prototype.renderProjectPopupData = function (popup, point, detail)
+	{
+		if (!popup || !document.contains(popup))
+		{
+			return;
+		}
+
+		var merged = point || {};
+
+		if (detail && typeof detail === 'object')
+		{
+			merged = Object.assign({}, merged, detail);
+		}
+
+		popup.innerHTML = this.buildProjectPopupHtml(merged, false);
+		this.bindProjectPopupEvents(popup);
+		this.positionProjectMarkers();
+	};
+
+	/**
+	 * Формирование HTML всплывающей карточки точки
+	 *
+	 * @param {Object} point данные точки
+	 * @param {boolean} loading признак загрузки полных данных
+	 * @returns {string}
+	 */
+	MapEntry.prototype.buildProjectPopupHtml = function (point, loading)
+	{
 		var html = '';
 
 		if (point.title)
@@ -1635,23 +2038,32 @@
 		{
 			html += '<div class="map-address-project-popup-address">' + escapeHtml(point.address) + '</div>';
 		}
+
+		var chips = '';
+		if (point.type && point.type.name)
+		{
+			chips += '<span class="map-address-project-popup-chip">' + escapeHtml(point.type.name) + '</span>';
+		}
+		if (point.stage && point.stage.name)
+		{
+			chips += '<span class="map-address-project-popup-chip">'
+				+ '<span class="map-address-project-popup-dot" style="background:'
+				+ escapeHtml(point.stage.color || '#8b97a8') + '"></span>'
+				+ escapeHtml(point.stage.name)
+				+ '</span>';
+		}
+		if (chips !== '')
+		{
+			html += '<div class="map-address-project-popup-chips">' + chips + '</div>';
+		}
+
 		if (point.project && point.project.title)
 		{
 			html += '<a class="map-address-project-popup-project" href="/page/proekty/proekty_2/type/185/details/'
 				+ encodeURIComponent(point.project.id) + '/">' + escapeHtml(point.project.title) + '</a>';
 		}
-		if (point.type && point.type.name)
-		{
-			html += '<div class="map-address-project-popup-meta">' + escapeHtml(point.type.name) + '</div>';
-		}
-		if (point.stage && point.stage.name)
-		{
-			html += '<div class="map-address-project-popup-meta">'
-				+ '<span class="map-address-project-popup-dot" style="background:' + escapeHtml(point.stage.color || '#8b97a8') + '"></span>'
-				+ escapeHtml(point.stage.name) + '</div>';
-		}
 
-		var assigned = point.assigned || null;
+		var assigned = point.assigned || (point.project && point.project.assigned) || null;
 		if (assigned && assigned.name)
 		{
 			var avatar = assigned.avatar
@@ -1664,8 +2076,31 @@
 				+ '</a>';
 		}
 
-		popup.innerHTML = html;
+		var hasRequests = (Number(point.requestsTotal) || 0) > 0
+			|| (Array.isArray(point.requests) && point.requests.length > 0);
+		if (hasRequests)
+		{
+			html += '<div class="map-address-project-popup-badge">'
+				+ '<span class="map-address-project-popup-badge-dot"></span>'
+				+ 'Есть проектные запросы'
+				+ '</div>';
+		}
 
+		if (loading)
+		{
+			html += '<div class="map-address-project-popup-loading">Загрузка данных…</div>';
+		}
+
+		return html;
+	};
+
+	/**
+	 * Привязка обработчиков к всплывающей карточке точки
+	 *
+	 * @param {Element} popup элемент карточки
+	 */
+	MapEntry.prototype.bindProjectPopupEvents = function (popup)
+	{
 		popup.addEventListener('click', function (event)
 		{
 			event.stopPropagation();
@@ -1680,18 +2115,14 @@
 		{
 			userLink.addEventListener('click', function (event)
 			{
-				if (assigned && assigned.url && window.BX && BX.SidePanel && typeof BX.SidePanel.Instance.open === 'function')
+				var url = userLink.getAttribute('href');
+				if (url && url !== '#' && window.BX && BX.SidePanel && typeof BX.SidePanel.Instance.open === 'function')
 				{
 					event.preventDefault();
-					BX.SidePanel.Instance.open(assigned.url);
+					BX.SidePanel.Instance.open(url);
 				}
 			});
 		}
-
-		this.projectMarkersLayer.appendChild(popup);
-		this.projectPopup = { el: popup, anchor: markerEl, marker: marker };
-
-		this.positionProjectMarkers();
 	};
 
 	/**
@@ -1884,6 +2315,17 @@
 	 */
 	MapEntry.prototype.destroy = function ()
 	{
+		if (this.fieldErrorObserver)
+		{
+			this.fieldErrorObserver.disconnect();
+			this.fieldErrorObserver = null;
+		}
+		if (this.fieldErrorObserverTimer)
+		{
+			clearTimeout(this.fieldErrorObserverTimer);
+			this.fieldErrorObserverTimer = null;
+		}
+
 		if (this.dadataTimer)
 		{
 			clearTimeout(this.dadataTimer);
@@ -2024,6 +2466,7 @@
 		});
 
 		this.inputsWrapper.appendChild(entry.layout());
+		entry.initValidationObserver();
 		this.entries.push(entry);
 
 		return entry;

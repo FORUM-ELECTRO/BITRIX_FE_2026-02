@@ -7,7 +7,14 @@
 .map-address-entry {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
+	--map-address-border: var(--ui-color-border-light, #e6e9ee);
+	--map-address-text: var(--ui-color-text-primary, #1f2733);
+	--map-address-text-soft: var(--ui-color-text-secondary, #6a7686);
+	--map-address-accent: var(--ui-color-accent-main-primary, #2067b0);
+	--map-address-surface: var(--ui-color-background-primary, #ffffff);
+	--map-address-radius: 16px;
+	font-family: var(--ui-font-family-primary, -apple-system, BlinkMacSystemFont, "Segoe UI", "Open Sans", Arial, sans-serif);
 }
 
 .address-control-mode-switch-wrapper {
@@ -16,9 +23,9 @@
 
 .address-control-mode-switch {
 	cursor: pointer;
-	color: #2066b0;
+	color: var(--ui-color-accent-main-primary, #2067b0);
 	font-size: 13px;
-	border-bottom: 1px dashed #2066b0;
+	border-bottom: 1px dashed currentColor;
 	user-select: none;
 }
 
@@ -26,10 +33,10 @@
 	position: relative;
 	width: 100%;
 	height: 225px;
-	border: 1px solid rgba(0, 0, 0, 0.12);
-	border-radius: 6px;
+	border: 1px solid var(--map-address-border, var(--ui-color-border-light, #e6e9ee));
+	border-radius: var(--map-address-radius, 16px);
 	overflow: hidden;
-	background: #e9ecef;
+	background: var(--ui-color-background-secondary, #e9ecef);
 }
 
 .map-address-map .location-osm-map-container,
@@ -88,10 +95,10 @@
 	width: 100%;
 	height: 180px;
 	margin-top: 6px;
-	border: 1px solid rgba(0, 0, 0, 0.12);
-	border-radius: 6px;
+	border: 1px solid var(--map-address-border, var(--ui-color-border-light, #e6e9ee));
+	border-radius: var(--map-address-radius, 16px);
 	overflow: hidden;
-	background: #e9ecef;
+	background: var(--ui-color-background-secondary, #e9ecef);
 }
 
 .map-address-resize {
@@ -125,8 +132,8 @@
 .map-address-osm-fields {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 6px 8px;
-	margin-bottom: 6px;
+	gap: 8px 10px;
+	margin-bottom: 10px;
 }
 
 .map-address-osm-fields > .ui-entity-editor-content-block,
@@ -146,50 +153,94 @@
 
 .map-address-project-marker {
 	position: absolute;
-	width: 14px;
-	height: 14px;
-	margin: -7px 0 0 -7px;
+	width: 16px;
+	height: 16px;
+	margin: -8px 0 0 -8px;
 	border-radius: 50%;
-	background: #e05252;
+	background: var(--map-address-accent, #2067b0);
 	border: 2px solid #fff;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+	box-shadow: 0 1px 5px rgba(16, 24, 40, 0.4);
 	cursor: pointer;
 	pointer-events: auto;
+	transition: box-shadow 120ms ease;
 }
 
 .map-address-project-marker:hover {
-	transform: scale(1.25);
+	box-shadow: 0 0 0 4px rgba(32, 103, 176, 0.24), 0 2px 8px rgba(16, 24, 40, 0.4);
 }
 
 .map-address-project-popup {
 	position: absolute;
 	z-index: 600;
-	max-width: 220px;
-	padding: 6px 10px;
-	background: #fff;
-	border-radius: 6px;
-	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-	font-size: 12px;
-	line-height: 16px;
-	color: #333;
+	min-width: 220px;
+	max-width: 280px;
+	padding: 12px 14px;
+	background: var(--map-address-surface, #fff);
+	border: 1px solid var(--map-address-border, #e6e9ee);
+	border-radius: var(--map-address-radius, 16px);
+	box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 8px rgba(16, 24, 40, 0.08);
+	font-family: inherit;
+	font-size: 13px;
+	line-height: 18px;
+	color: var(--map-address-text, #1f2733);
 	pointer-events: auto;
 }
+
 .map-address-project-popup-title {
-	font-weight: bold;
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 600;
 	margin-bottom: 4px;
+	color: var(--map-address-text, #1f2733);
+	overflow-wrap: anywhere;
 }
 
 .map-address-project-popup-address {
-	color: #666;
-	margin-bottom: 6px;
+	color: var(--map-address-text-soft, #6a7686);
+	font-size: 12px;
+	line-height: 16px;
+	margin-bottom: 8px;
+	overflow-wrap: anywhere;
+}
+
+.map-address-project-popup-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.map-address-project-popup-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: #f1f4f7;
+	color: var(--map-address-text, #1f2733);
+	font-size: 12px;
+	line-height: 16px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .map-address-project-popup-user {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--map-address-border, #e6e9ee);
 	text-decoration: none;
-	color: #2066b0;
+	color: var(--map-address-text, #1f2733);
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.map-address-project-popup-user:hover .map-address-project-popup-name {
+	color: var(--map-address-accent, #2067b0);
 }
 
 .map-address-project-popup-avatar {
@@ -198,15 +249,46 @@
 	border-radius: 50%;
 	object-fit: cover;
 	flex: 0 0 24px;
+	background: #e7ebf0;
 }
 
 .map-address-project-popup-avatar-empty {
-	background: #ccd0d4;
+	background: #e7ebf0;
 	display: inline-block;
 }
 
 .map-address-project-popup-name {
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.map-address-project-popup-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 10px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: #eaf3fd;
+	color: var(--map-address-accent, #2067b0);
 	font-size: 12px;
+	line-height: 16px;
+	font-weight: 500;
+}
+
+.map-address-project-popup-badge-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	flex: 0 0 auto;
+}
+
+.map-address-project-popup-loading {
+	margin-top: 8px;
+	color: var(--map-address-text-soft, #6a7686);
+	font-size: 12px;
+	line-height: 16px;
 }
 
 /* Подсказки Dadata в строке поиска */
@@ -215,16 +297,17 @@
 	top: 100%;
 	left: 0;
 	right: 0;
-	margin-top: 2px;
+	margin-top: 4px;
 	z-index: 1200;
-	background: #fff;
-	border: 1px solid rgba(0, 0, 0, 0.16);
-	border-radius: 6px;
-	box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+	background: var(--map-address-surface, #fff);
+	border: 1px solid var(--map-address-border, var(--ui-color-border-light, #e6e9ee));
+	border-radius: 14px;
+	box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 8px rgba(16, 24, 40, 0.08);
 	max-height: 320px;
 	overflow-y: auto;
 	display: none;
 	text-align: left;
+	font-family: inherit;
 }
 
 .map-address-suggest.visible {
@@ -232,12 +315,12 @@
 }
 
 .map-address-suggest-item {
-	padding: 8px 12px;
+	padding: 10px 12px;
 	font-size: 13px;
-	line-height: 16px;
-	color: #333;
+	line-height: 18px;
+	color: var(--map-address-text, var(--ui-color-text-primary, #1f2733));
 	cursor: pointer;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--map-address-border, #e6e9ee);
 }
 
 .map-address-suggest-item:last-child {
@@ -245,55 +328,113 @@
 }
 
 .map-address-suggest-item:hover {
-	background: #f2f6f9;
+	background: #f5f7f9;
 }
 
 .map-address-suggest-empty {
-	padding: 8px 12px;
+	padding: 10px 12px;
 	font-size: 13px;
-	color: #999;
+	color: var(--map-address-text-soft, #6a7686);
 }
 
 .map-address-required {
-	color: #e05252;
+	color: #f00;
+}
+
+/* Штатная ошибка поля в карточке не должна красить все вложенные поля адреса */
+.ui-entity-editor-field-error .map-address-entry .ui-ctl-element {
+	border-color: rgb(198, 205, 211) !important;
+	background-color: #fff !important;
+}
+
+/* Подсветка только конкретных незаполненных обязательных полей (как штатная ошибка) */
+.ui-entity-editor-field-error .map-address-entry .map-address-field-error .ui-ctl-element {
+	border-color: var(--ui-field-color-danger, #ff5752) !important;
+	background-color: #fff6f6 !important;
+}
+
+/* Карта подсвечивается, если не указаны координаты */
+.map-address-map.map-address-field-error {
+	border-color: var(--ui-field-color-danger, #ff5752);
 }
 
 /* Overlay с координатами/Dadata на карте */
 .map-address-map-overlay {
 	position: absolute;
 	left: 10px;
-	top: 88px;
+	bottom: 10px;
+	top: auto;
 	z-index: 900;
 	pointer-events: none;
-	max-width: 210px;
-	padding: 6px 8px;
-	background: rgba(255, 255, 255, 0.78);
-	border: 1px solid rgba(0, 0, 0, 0.10);
-	border-radius: 8px;
-	font-size: 11px;
-	line-height: 15px;
-	color: #333;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 2px;
+	width: 165px;
+	max-width: calc(100% - 20px);
+	padding: 4px 6px;
+	box-sizing: border-box;
+	overflow: hidden;
+	background: rgba(255, 255, 255, 0.72);
+	border: 1px solid var(--map-address-border, var(--ui-color-border-light, #e6e9ee));
+	border-radius: var(--map-address-radius, 16px);
+	font-family: inherit;
+	font-size: 9px;
+	line-height: 12px;
+	color: var(--map-address-text-soft, #6a7686);
+	box-shadow: 0 4px 14px rgba(16, 24, 40, 0.10);
 }
 
 .map-address-map-overlay .map-address-coords,
 .map-address-map-overlay .map-address-dadata {
 	display: flex;
 	flex-direction: column;
-	gap: 2px 0;
+	gap: 1px 0;
+	min-width: 0;
+	align-items: stretch;
 }
 
 .map-address-info-item {
-	white-space: normal;
-	overflow-wrap: break-word;
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .map-address-info-label {
-	color: #8a8f98;
+	color: var(--map-address-text-soft, #6a7686);
 }
 
 .map-address-info-value {
-	color: #333;
+	color: var(--map-address-text, #1f2733);
+}
+
+.map-address-overlay-copy {
+	pointer-events: auto;
+	align-self: flex-end;
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin-top: 1px;
+	padding: 1px 3px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--map-address-accent, #2067b0);
+	font: inherit;
+	font-size: 9px;
+	line-height: 12px;
+	cursor: pointer;
+	opacity: 0.85;
+	transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.map-address-overlay-copy:hover {
+	background: rgba(32, 103, 176, 0.10);
+	opacity: 1;
 }
 
 /* Мини-карта адреса, превью тайла OSM */
@@ -402,15 +543,16 @@
 .map-address-project-popup-project {
 	display: block;
 	margin-top: 6px;
-	color: var(--ui-color-text-primary, #1f2733);
-	font-size: 12px;
-	line-height: 16px;
+	color: var(--map-address-text, var(--ui-color-text-primary, #1f2733));
+	font-size: 13px;
+	line-height: 18px;
 	font-weight: 600;
 	text-decoration: none;
+	overflow-wrap: anywhere;
 }
 
 .map-address-project-popup-project:hover {
-	color: var(--ui-color-accent-main-primary, #2067b0);
+	color: var(--map-address-accent, var(--ui-color-accent-main-primary, #2067b0));
 }
 
 .map-address-project-popup-meta {
